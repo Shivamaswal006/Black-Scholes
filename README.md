@@ -20,23 +20,28 @@ Solves the continuous **Black–Scholes Partial Differential Equation** backward
 ## ✨ Key Features
 
 * **Pure C99 Numerical Engine (`solver.c`):** Uses standard `stdio.h` and `math.h` with simple 1D arrays (`M = 300` spatial steps) and nested loops—zero pointers or dynamic heap complexity.
-* **Dynamic CFL Stability Guard:** Automatically scales time steps $N \ge \max\big(5000,\; 2T(\sigma^2 M^2 + r) + 100\big)$ to maintain a $2\times$ safety margin ($\text{CFL} \le 0.5$) and prevent explicit grid blow-up at high volatilities.
+* **Dynamic CFL Stability Guard:** Automatically scales time steps $N$ to maintain a $2\times$ safety margin ($\text{CFL} \le 0.5$) and prevent explicit grid blow-up at high volatilities.
 * **Interactive Financial Studio (`app.py`):**
-  * **Valuation & Net P&L:** Smooth Call/Put pricing curves vs. expiration payoff, shaded **Time Value**, OTM/ITM regions, and Breakeven lines.
-  * **Option Greeks & Plain-English Advisor:** Central-difference **Delta ($\Delta$)**, **Gamma ($\Gamma$)**, and daily **Theta ($\Theta$)** alongside analytical **Vega & Rho**.
-  * **Smooth $\sqrt{t}$ Time-Decay Animation:** Variable-speed playback ($0.5\times, 1\times, 2\times$) showing the sharp strike kink diffusing backward in time, paired with a price scenario matrix.
+  * **Valuation & Net P&L:** Smooth Call/Put pricing curves vs. expiration payoff, shaded **Time Value**, OTM/ITM zones, and Breakeven lines.
+  * **Option Greeks:** Central-difference **Delta ($\Delta$)**, **Gamma ($\Gamma$)**, and daily **Theta ($\Theta$)** alongside analytical **Vega & Rho**.
+  * **Smooth $\sqrt{t}$ Time-Decay Animation:** Variable-speed playback ($0.5\times, 1\times, 2\times$) showing the strike kink diffusing backward in time, paired with a price scenario matrix.
   * **Interactive 3D Surfaces:** Rotatable 3D **Call Surface**, **Put Surface**, and **3D Gamma Ridge** with floor contour projections.
-  * **Analytical Referee & Diagnostics:** Real-time accuracy grading against closed-form Black–Scholes, CFL/grid-density health warnings, and a bisection **Implied Volatility (IV)** calculator.
+  * **Analytical Referee & Diagnostics:** Real-time accuracy grading against closed-form Black–Scholes, CFL/grid-density health warnings, and an **Implied Volatility (IV)** calculator.
 
 ---
 
-## 🛠️ Mathematical & Technical Highlights
+## 🛠️ Mathematical Highlights
 
-* **Explicit 3-Point Stencil:** Discretizes $\frac{\partial V}{\partial t} + \frac{1}{2}\sigma^2 S^2 \frac{\partial^2 V}{\partial S^2} + r S \frac{\partial V}{\partial S} - rV = 0$ into algebraic weights $A_i, B_i, C_i$ where $dS$ cancels cleanly:
-  $$V_i^{\text{today}} = A_i V_{i-1}^{\text{tomorrow}} + B_i V_i^{\text{tomorrow}} + C_i V_{i+1}^{\text{tomorrow}}$$
-* **Boundary Conditions & Parity:** Enforces $V(0, t) = 0$ at bankruptcy, $V(S_{\max}, t) = S_{\max} - K e^{-r\,t_{\text{rem}}}$ deep in-the-money, and derives European Put prices via **Put–Call Parity** ($P = C - S + K e^{-rT}$).
-* **Off-Grid Spot Interpolation:** Linearly blends adjacent grid nodes so arbitrary user Spot prices resolve smoothly without staircase error.
-* **Cross-Platform Execution:** Runs precompiled `solver.exe` on Windows and auto-compiles `solver.c` via `gcc` on Linux/Streamlit Cloud.
+Discretizes the Black–Scholes PDE into an explicit 3-point weighted update where spatial step $dS$ cancels cleanly:
+
+$$
+V_i^{\text{today}} = A_i V_{i-1}^{\text{tomorrow}} + B_i V_i^{\text{tomorrow}} + C_i V_{i+1}^{\text{tomorrow}}
+$$
+
+* **Boundary Conditions:** Enforces $V(0, t) = 0$ at bankruptcy and $V(S_{\max}, t) = S_{\max} - K e^{-r\,t_{\text{rem}}}$ deep in-the-money.
+* **Put–Call Parity:** Derives European Put prices via $P = C - S + K e^{-rT}$ without running a second PDE loop.
+* **Off-Grid Spot Interpolation:** Linearly blends adjacent grid nodes so arbitrary Spot prices resolve smoothly without staircase error.
+* **Cross-Platform Execution:** Uses precompiled `solver.exe` on Windows and auto-compiles `solver.c` via `gcc` on Linux/Streamlit Cloud.
 
 ---
 
@@ -64,7 +69,7 @@ Launch directly in your browser without installing anything:
 
 ---
 
-### 💻 Run Locally (Windows / Linux / Mac)
+### 💻 Run Locally (Windows / Linux / macOS)
 
 1. **Clone the repository:**
    ```bash
@@ -77,7 +82,7 @@ Launch directly in your browser without installing anything:
    pip install -r requirements.txt
    ```
 
-3. **Compile the C solver (or run `Start_App.bat` on Windows):**
+3. **Compile the C solver:**
    ```bash
    gcc solver.c -O2 -o solver.exe -lm   # Windows (MinGW)
    gcc solver.c -O2 -o solver -lm       # Linux / macOS
@@ -87,7 +92,6 @@ Launch directly in your browser without installing anything:
    ```bash
    streamlit run app.py
    ```
-   *(On Windows, you can simply double-click `Start_App.bat`.)*
 
 ---
 
@@ -96,9 +100,9 @@ Launch directly in your browser without installing anything:
 ```text
 ├── solver.c               # Core C99 Black-Scholes Explicit FDM solver
 ├── app.py                 # Streamlit + Plotly interactive frontend & referee
-├── Start_App.bat          # 1-click Windows launcher (Light Theme)
 ├── requirements.txt       # Python dependencies
 ├── packages.txt           # System GCC dependency for Streamlit Cloud
+├── README.md              # Project documentation
 └── .streamlit/
     └── config.toml        # Clean light-mode UI theme configuration
 ```
