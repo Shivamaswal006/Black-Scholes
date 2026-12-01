@@ -533,17 +533,32 @@ with tab3:
         st.dataframe(mat_small.style.background_gradient(cmap="Blues").format("₹ {:.1f}"), use_container_width=True, height=430)
 
 with tab4:
-    surf_mode = st.radio("Select 3D Surface:", ["Call Surface V(S, t)", "Put Surface P(S, t)"], horizontal=True)
+    surf_mode = st.radio(
+        "Select 3D Surface:",
+        ["Call Surface V(S, t)", "Put Surface P(S, t)", "3D Gamma Ridge Γ(S, t)"],
+        horizontal=True
+    )
     piv = evo_z.pivot(index="TimeRemaining", columns="S", values="V").sort_index()
+    s_cols = piv.columns.values.astype(float)
+    t_days = piv.index.values.astype(float) * 365.0
 
     if surf_mode == "Call Surface V(S, t)":
-        z_data = piv.values
+        x_vals, y_vals, z_data = s_cols, t_days, piv.values
+        z_title, c_scale = "Call Price (₹)", "YlGnBu"
+    elif surf_mode == "Put Surface P(S, t)":
+        x_vals, y_vals = s_cols, t_days
+        z_data = piv.values - s_cols[None, :] + strike * np.exp(-(rate / 100.0) * piv.index.values[:, None])
+        z_title, c_scale = "Put Price (₹)", "YlGnBu"
     else:
-        z_data = piv.values - piv.columns.values[None, :] + strike * np.exp(-(rate / 100.0) * piv.index.values[:, None])
+        dS_grid = s_cols[1] - s_cols[0]
+        x_vals, y_vals = s_cols[1:-1], t_days[1:]
+        z_data = (piv.values[1:, 2:] - 2.0 * piv.values[1:, 1:-1] + piv.values[1:, :-2]) / (dS_grid ** 2)
+        z_title, c_scale = "Gamma (Γ)", "Plasma"
 
+    z_top = max(float(np.max(z_data) * 1.06), 1e-6)
     fig4 = go.Figure(data=[go.Surface(
-        z=z_data, x=piv.columns, y=piv.index * 365,
-        colorscale="YlGnBu", opacity=0.95,
+        z=z_data, x=x_vals, y=y_vals,
+        colorscale=c_scale, opacity=0.95,
         lighting=dict(ambient=0.65, diffuse=0.8, specular=0.25, roughness=0.4),
         contours=dict(z=dict(show=True, usecolormap=True, project_z=True))
     )])
@@ -553,9 +568,9 @@ with tab4:
         scene=dict(
             aspectmode="cube",
             dragmode="turntable",
-            xaxis=dict(title="Stock Price (S)", range=[float(piv.columns.min()), float(piv.columns.max())], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
-            yaxis=dict(title="Days Left", range=[0, float(piv.index.max() * 365)], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
-            zaxis=dict(title="Option Price (₹)", range=[0, float(np.max(z_data) * 1.05)], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            xaxis=dict(title="Stock Price (S)", range=[float(x_vals.min()), float(x_vals.max())], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            yaxis=dict(title="Days Left", range=[float(y_vals.min()), float(y_vals.max())], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            zaxis=dict(title=z_title, range=[0, z_top], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
             camera=dict(eye=dict(x=1.95, y=-1.95, z=1.05))
         ),
         margin=dict(l=20, r=20, t=55, b=25),
