@@ -1,3 +1,5 @@
+import io
+import zipfile
 import os
 import math
 import tempfile
@@ -7,7 +9,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import matplotlib.pyplot as plt
-import streamlit as st 
+import streamlit as st
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 IS_WIN = os.name == "nt"
@@ -648,35 +650,58 @@ if export_png:
     plt.style.use('default')
     plt.rcParams.update({'axes.edgecolor': '#CBD5E1', 'axes.linewidth': 0.9, 'figure.facecolor': 'white'})
 
-    f1, a1 = plt.subplots(figsize=(7.5, 4.5))
-    a1.plot(df_z["S"], df_z["CallPayoff"], '--', color='#64748B', label="Payoff at Expiry")
-    a1.plot(df_z["S"], df_z["CallPrice"], color='#2563EB', linewidth=2.5, label="Call Price Today V(S,0)")
-    a1.fill_between(df_z["S"], df_z["CallPayoff"], df_z["CallPrice"], color='#2563EB', alpha=0.12, label="Time Value")
-    a1.axvline(strike, color='#E11D48', linestyle=':', linewidth=1.8, label=f"Strike K={strike:.0f}")
-    a1.axvline(spot, color='#059669', linestyle='-.', linewidth=1.8, label=f"Spot S={spot:.0f}")
-    a1.set_title("Call Option Valuation & Time Value", fontweight='bold')
-    a1.set_xlabel("Stock Price (S)"); a1.set_ylabel("Option Value (₹)")
-    a1.grid(alpha=0.25); a1.legend()
-    f1.tight_layout()
-    f1.savefig(os.path.join(BASE_DIR, "report_fig1_price.png"), dpi=300)
-    plt.close(f1)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        f1, a1 = plt.subplots(figsize=(7.5, 4.5))
+        a1.plot(df_z["S"], df_z["CallPayoff"], '--', color='#64748B', label="Payoff at Expiry")
+        a1.plot(df_z["S"], df_z["CallPrice"], color='#2563EB', linewidth=2.5, label="Call Price Today V(S,0)")
+        a1.fill_between(df_z["S"], df_z["CallPayoff"], df_z["CallPrice"], color='#2563EB', alpha=0.12, label="Time Value")
+        a1.axvline(strike, color='#E11D48', linestyle=':', linewidth=1.8, label=f"Strike K={strike:.0f}")
+        a1.axvline(spot, color='#059669', linestyle='-.', linewidth=1.8, label=f"Spot S={spot:.0f}")
+        a1.set_title("Call Option Valuation & Time Value", fontweight='bold')
+        a1.set_xlabel("Stock Price (S)"); a1.set_ylabel("Option Value (₹)")
+        a1.grid(alpha=0.25); a1.legend()
+        f1.tight_layout()
+        b1_img = io.BytesIO()
+        f1.savefig(b1_img, format="png", dpi=300)
+        zf.writestr("report_fig1_price.png", b1_img.getvalue())
+        if IS_WIN:
+            f1.savefig(os.path.join(BASE_DIR, "report_fig1_price.png"), dpi=300)
+        plt.close(f1)
 
-    f2, (g1, g2, g3) = plt.subplots(1, 3, figsize=(12, 3.8))
-    g1.plot(df_z["S"], df_z["Delta"], color='#059669', linewidth=2.2); g1.set_title("Delta (∂V/∂S)"); g1.grid(alpha=0.25)
-    g2.plot(df_z["S"], df_z["Gamma"], color='#4F46E5', linewidth=2.2); g2.set_title("Gamma (∂²V/∂S²)"); g2.grid(alpha=0.25)
-    g3.plot(df_z["S"], df_z["Theta"], color='#E11D48', linewidth=2.2); g3.set_title("Daily Theta (∂V/∂t)"); g3.grid(alpha=0.25)
-    f2.tight_layout()
-    f2.savefig(os.path.join(BASE_DIR, "report_fig2_greeks.png"), dpi=300)
-    plt.close(f2)
+        f2, (g1, g2, g3) = plt.subplots(1, 3, figsize=(12, 3.8))
+        g1.plot(df_z["S"], df_z["Delta"], color='#059669', linewidth=2.2); g1.set_title("Delta (∂V/∂S)"); g1.grid(alpha=0.25)
+        g2.plot(df_z["S"], df_z["Gamma"], color='#4F46E5', linewidth=2.2); g2.set_title("Gamma (∂²V/∂S²)"); g2.grid(alpha=0.25)
+        g3.plot(df_z["S"], df_z["Theta"], color='#E11D48', linewidth=2.2); g3.set_title("Daily Theta (∂V/∂t)"); g3.grid(alpha=0.25)
+        f2.tight_layout()
+        b2_img = io.BytesIO()
+        f2.savefig(b2_img, format="png", dpi=300)
+        zf.writestr("report_fig2_greeks.png", b2_img.getvalue())
+        if IS_WIN:
+            f2.savefig(os.path.join(BASE_DIR, "report_fig2_greeks.png"), dpi=300)
+        plt.close(f2)
 
-    f3 = plt.figure(figsize=(7.5, 5))
-    ax3d = f3.add_subplot(111, projection='3d')
-    Sg, Tg = np.meshgrid(piv.columns, piv.index * 365)
-    ax3d.plot_surface(Sg, Tg, piv.values, cmap='YlGnBu', edgecolor='none', alpha=0.92)
-    ax3d.set_title("3D Black-Scholes Option Surface V(S, t)", fontweight='bold')
-    ax3d.set_xlabel("Stock Price (S)"); ax3d.set_ylabel("Days Left"); ax3d.set_zlabel("Option Value")
-    f3.tight_layout()
-    f3.savefig(os.path.join(BASE_DIR, "report_fig3_surface.png"), dpi=300)
-    plt.close(f3)
+        f3 = plt.figure(figsize=(7.5, 5))
+        ax3d = f3.add_subplot(111, projection='3d')
+        Sg, Tg = np.meshgrid(piv.columns, piv.index * 365)
+        ax3d.plot_surface(Sg, Tg, piv.values, cmap='YlGnBu', edgecolor='none', alpha=0.92)
+        ax3d.set_title("3D Black-Scholes Option Surface V(S, t)", fontweight='bold')
+        ax3d.set_xlabel("Stock Price (S)"); ax3d.set_ylabel("Days Left"); ax3d.set_zlabel("Option Value")
+        f3.tight_layout()
+        b3_img = io.BytesIO()
+        f3.savefig(b3_img, format="png", dpi=300)
+        zf.writestr("report_fig3_surface.png", b3_img.getvalue())
+        if IS_WIN:
+            f3.savefig(os.path.join(BASE_DIR, "report_fig3_surface.png"), dpi=300)
+        plt.close(f3)
 
-    st.sidebar.success("Saved 3 crisp PNGs in your folder!")
+    st.session_state["report_zip"] = buf.getvalue()
+
+if "report_zip" in st.session_state:
+    st.sidebar.download_button(
+        "⬇️ Download Report PNGs (.zip)",
+        data=st.session_state["report_zip"],
+        file_name="Black_Scholes_Report_Charts.zip",
+        mime="application/zip",
+        use_container_width=True
+    )
