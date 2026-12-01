@@ -16,18 +16,18 @@ EXE_NAME = "solver.exe" if IS_WIN else "solver"
 SOLVER_EXE = os.path.join(BASE_DIR if IS_WIN else WORK_DIR, EXE_NAME)
 SOLVER_C = os.path.join(BASE_DIR, "solver.c")
 
+st.set_page_config(
+    page_title="Black-Scholes PDE Option Pricing Studio",
+    page_icon="📈",
+    layout="wide"
+)
+
 # Auto-compile solver.c on Linux (Streamlit Cloud) or if binary is missing
 if not os.path.exists(SOLVER_EXE) and os.path.exists(SOLVER_C):
     build = subprocess.run(["gcc", SOLVER_C, "-O2", "-o", SOLVER_EXE, "-lm"], capture_output=True, text=True)
     if build.returncode != 0:
         st.error(f"Failed to compile solver.c:\n{build.stderr}")
         st.stop()
-
-st.set_page_config(
-    page_title="Black-Scholes PDE Option Pricing Studio",
-    page_icon="📈",
-    layout="wide"
-)
 
 # Clean Investopedia / Zerodha Fintech CSS
 st.markdown("""

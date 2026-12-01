@@ -36,9 +36,9 @@ int main() {
     double dt = T / N;
     int snap_step = N / 10; // Save 11 smooth time slices for 3D surface
 
-    double V_tomorrow[301];
-    double V_today[301];
-    double Theta_arr[301];
+    double V_tomorrow[301] = {0};
+    double V_today[301] = {0};
+    double Theta_arr[301] = {0};
 
     int i, j;
     double S, t_rem, A, B, C;
@@ -116,6 +116,7 @@ int main() {
     if (idx < 1) idx = 1;
     if (idx > M - 2) idx = M - 2;
     double frac = exact_idx - idx;
+    if (frac < 0.0) frac = 0.0;
 
     double call_price = V_today[idx] + frac * (V_today[idx + 1] - V_today[idx]);
     double delta_l = (V_today[idx + 1] - V_today[idx - 1]) / (2.0 * dS);
