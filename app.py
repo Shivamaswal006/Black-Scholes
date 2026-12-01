@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import matplotlib.pyplot as plt
-import streamlit as st
+import streamlit as st 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 IS_WIN = os.name == "nt"
