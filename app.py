@@ -551,12 +551,14 @@ with tab4:
         template="plotly_white", paper_bgcolor="#FFFFFF", font=dict(color="#1E293B"),
         title=dict(text=f"Interactive 3D {surf_mode} — Drag to Rotate", font=dict(size=16, color="#0F172A")),
         scene=dict(
-            xaxis=dict(title="Stock Price (S)", backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
-            yaxis=dict(title="Days Left", backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
-            zaxis=dict(title="Option Price (₹)", backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
-            camera=dict(eye=dict(x=1.65, y=-1.65, z=0.95))
+            aspectmode="cube",
+            dragmode="turntable",
+            xaxis=dict(title="Stock Price (S)", range=[float(piv.columns.min()), float(piv.columns.max())], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            yaxis=dict(title="Days Left", range=[0, float(piv.index.max() * 365)], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            zaxis=dict(title="Option Price (₹)", range=[0, float(np.max(z_data) * 1.05)], backgroundcolor="#F8FAFC", gridcolor="#CBD5E1"),
+            camera=dict(eye=dict(x=1.95, y=-1.95, z=1.05))
         ),
-        margin=dict(l=20, r=20, t=55, b=20),
+        margin=dict(l=20, r=20, t=55, b=25),
         height=580
     )
     st.plotly_chart(fig4, use_container_width=True, theme=None, config={"displaylogo": False})
