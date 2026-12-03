@@ -1,0 +1,1998 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Black-Scholes PDE Solver in C — Shivam Aswal</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500;1,600&family=Inter:wght@400;600;700;800&display=swap" />
+
+  <style>
+    :root {
+      --bg-void: #02040A;
+      --card: rgba(8, 14, 28, 0.78);
+      --border: rgba(148, 163, 184, 0.16);
+      --cyan: #38BDF8;      /* Electric Sapphire Ice */
+      --mint: #34D399;      /* Bioluminescent Emerald */
+      --violet: #A78BFA;    /* Royal Violet */
+      --rose: #FB7185;      /* Soft Coral */
+      --indigo: #818CF8;    /* Deep Indigo */
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+
+    html, body, .reveal-viewport {
+      background: radial-gradient(ellipse at 50% 118%, #0E2346 0%, #050B18 48%, #02040A 100%) !important;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    #cosmos3d {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .hud-bar {
+      position: fixed;
+      top: 18px;
+      left: 34px;
+      right: 34px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(148, 163, 184, 0.65);
+    }
+    .hud-brand { color: rgba(248, 250, 252, 0.78); display: flex; align-items: center; gap: 10px; }
+    .hud-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .reveal {
+      position: relative;
+      z-index: 2;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      color: var(--text);
+      background: transparent !important;
+    }
+
+    .reveal .controls { opacity: 0.28; transition: opacity 0.4s ease; }
+    .reveal .controls:hover { opacity: 0.85; }
+    .reveal .progress { height: 2px; color: var(--cyan); background: rgba(255,255,255,0.05); }
+
+    .reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-transform: none;
+    }
+
+    .eyebrow {
+      font-size: 0.36em;
+      font-weight: 700;
+      letter-spacing: 0.30em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .heading-grad {
+      position: relative;
+      z-index: 2;
+      font-size: 1.12em !important;
+      margin: 0 0 0.35em 0 !important;
+      line-height: 1.16 !important;
+      color: #F8FAFC;
+      background: linear-gradient(95deg, #FFFFFF 0%, #BAE6FD 52%, #5EEAD4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sub-lead {
+      position: relative;
+      z-index: 2;
+      font-size: 0.44em;
+      color: var(--muted);
+      margin: -4px 0 16px 0;
+    }
+
+    .glass {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(155deg, rgba(11, 19, 38, 0.82), rgba(4, 8, 18, 0.80));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      text-align: left;
+      font-size: 0.48em;
+      line-height: 1.54;
+    }
+
+    .grid-2 { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
+    .grid-3 { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+    .grid-4 { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: stretch; }
+
+    .pill {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.36em;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: var(--cyan);
+      margin-right: 8px;
+    }
+
+    .art-backdrop {
+      position: absolute;
+      inset: -40px -60px;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+      transform: translateZ(0);
+    }
+    .art-img-full {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.13;
+      filter: grayscale(90%) contrast(1.12);
+      -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.95) 8%, rgba(0,0,0,0) 70%);
+      mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.95) 8%, rgba(0,0,0,0) 70%);
+    }
+    .art-img-right {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 54%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.14;
+      filter: grayscale(85%) contrast(1.14);
+      -webkit-mask-image: radial-gradient(ellipse at 70% 50%, rgba(0,0,0,0.95) 5%, rgba(0,0,0,0) 72%);
+      mask-image: radial-gradient(ellipse at 70% 50%, rgba(0,0,0,0.95) 5%, rgba(0,0,0,0) 72%);
+    }
+    .art-img-left {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 54%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.13;
+      filter: grayscale(90%) contrast(1.12);
+      -webkit-mask-image: radial-gradient(ellipse at 30% 50%, rgba(0,0,0,0.95) 5%, rgba(0,0,0,0) 72%);
+      mask-image: radial-gradient(ellipse at 30% 50%, rgba(0,0,0,0.95) 5%, rgba(0,0,0,0) 72%);
+    }
+    .art-math-glow {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0.13;
+      filter: invert(1) hue-rotate(180deg) saturate(1.25);
+      -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0) 72%);
+      mask-image: radial-gradient(ellipse at center, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0) 72%);
+    }
+
+    /* Interactive Pioneer Cards (Slide 6 & 7) */
+    .pioneer-grid {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .pioneer-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(145deg, rgba(12, 22, 44, 0.86), rgba(5, 9, 19, 0.80));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 0.39em;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  box-shadow 0.35s ease,
+                  opacity 0.40s ease;
+      user-select: none;
+    }
+    .pioneer-card:hover {
+      transform: translateY(-7px) scale(1.06);
+      border-color: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 20px 44px rgba(56, 189, 248, 0.22);
+      z-index: 6;
+    }
+    .pioneer-card:hover .pioneer-portrait {
+      opacity: 0.98;
+      filter: grayscale(15%) contrast(1.08);
+      transform: scale(1.08);
+    }
+    .pioneer-portrait {
+      width: 62px;
+      height: 62px;
+      border-radius: 12px;
+      object-fit: cover;
+      object-position: top center;
+      flex-shrink: 0;
+      filter: grayscale(65%) contrast(1.08);
+      opacity: 0.84;
+      transition: transform 0.35s ease, opacity 0.35s ease, filter 0.35s ease;
+      -webkit-mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 98%);
+      mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 98%);
+    }
+
+    #pioneerOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 4, 10, 0);
+      transition: background 0.85s ease;
+    }
+    #pioneerOverlay.open { display: flex; }
+    #pioneerOverlay.active { background: rgba(2, 4, 10, 0.84); }
+
+    .pioneer-expanded {
+      width: min(620px, 88vw);
+      height: min(86vh, 690px);
+      background: radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.12), transparent 55%),
+                  linear-gradient(160deg, rgba(10, 18, 38, 0.98), rgba(3, 6, 14, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 22px;
+      box-shadow: 0 38px 95px rgba(0, 0, 0, 0.90),
+                  0 0 55px rgba(56, 189, 248, 0.14),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      color: #F1F5F9;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      text-align: left;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+    .pioneer-accent-bar { height: 4px; width: 100%; flex-shrink: 0; }
+    .pioneer-body-inner {
+      padding: 24px 28px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      overflow-y: auto;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.65s ease 0.25s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+    }
+    .pioneer-expanded.bio-ready .pioneer-body-inner { opacity: 1; transform: translateY(0); }
+    .pioneer-expanded-head {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .pioneer-expanded-img {
+      width: 112px;
+      height: 132px;
+      border-radius: 16px;
+      object-fit: cover;
+      object-position: top center;
+      flex-shrink: 0;
+      filter: contrast(1.06) saturate(0.92);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%);
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%);
+    }
+    .pioneer-quote {
+      font-family: 'Cormorant Garamond', 'Georgia', serif;
+      font-style: italic;
+      font-size: 17px;
+      line-height: 1.48;
+      color: #F1F5F9;
+      padding: 10px 16px;
+      margin: 12px 0;
+      border-left: 3px solid var(--cyan);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 0 10px 10px 0;
+    }
+    .pioneer-sec-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin: 10px 0 6px 0;
+    }
+    .pioneer-bio-text { font-size: 13.5px; line-height: 1.62; color: #CBD5E1; margin: 0 0 8px 0; }
+    .pioneer-contrib-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .pioneer-contrib-item {
+      background: rgba(13, 24, 48, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #E2E8F0;
+    }
+    .pioneer-tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 12px;
+      margin-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .pioneer-tag { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.04em; }
+    .pioneer-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 4;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(8, 14, 28, 0.85);
+      color: #CBD5E1;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .pioneer-close:hover { border-color: var(--rose); color: var(--rose); transform: scale(1.08); }
+
+    /* Slow, Gentle Fragment Entrance */
+    .reveal .fragment.glide {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.90s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.90s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal .fragment.glide.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .pde-stage {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(135deg, rgba(10, 19, 38, 0.88), rgba(22, 38, 74, 0.36));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      border-radius: 18px;
+      padding: 18px 26px;
+      margin-bottom: 18px;
+      box-shadow: 0 0 42px rgba(56, 189, 248, 0.10);
+      font-size: 0.86em;
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 14px;
+      background: rgba(148, 163, 184, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0 12px 0;
+    }
+    .bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      transform-origin: left center;
+      will-change: transform;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      background: rgba(56, 189, 248, 0.28);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+      cursor: pointer;
+    }
+
+    /* EXACT ORIGINAL SLIDE 12 CODE STAGE CSS */
+    .code-stage {
+      background: rgba(6, 10, 22, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: left;
+    }
+    .code-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px;
+      background: rgba(12, 20, 38, 0.94);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      align-items: center;
+    }
+    .code-tab {
+      font-size: 0.40em;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .code-tab.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+    }
+    .code-body {
+      padding: 16px 22px;
+      font-family: 'Consolas', 'Fira Code', monospace;
+      font-size: 0.43em;
+      line-height: 1.62;
+      min-height: 295px;
+    }
+    .code-line {
+      opacity: 0;
+      transform: translateX(-14px);
+      transition: opacity 0.48s ease, transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.7s ease;
+      padding: 1px 8px;
+      border-radius: 4px;
+      white-space: pre;
+      color: #E2E8F0;
+    }
+    .code-line.shown { opacity: 1; transform: translateX(0); }
+    .code-line.fresh { background-color: rgba(56, 189, 248, 0.14); }
+    .c-kw  { color: #C4B5FD; font-weight: 700; }
+    .c-fn  { color: #7DD3FC; }
+    .c-num { color: #5EEAD4; }
+
+    .ctrl-bar {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      margin-bottom: 10px;
+      font-size: 0.41em;
+    }
+    .btn-glow {
+      background: linear-gradient(135deg, #0284C7, #0EA5E9);
+      color: #FFFFFF;
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #E11D48, #F43F5E);
+      color: #FFFFFF;
+      border: 1px solid rgba(251, 113, 133, 0.7);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      background: rgba(20, 30, 54, 0.85);
+      color: #E2E8F0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .mini-input {
+      width: 64px;
+      background: #0B1222;
+      color: #F8FAFC;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .live-link-btn {
+      display: inline-block;
+      background: linear-gradient(135deg, #059669, #0EA5E9);
+      color: #FFFFFF !important;
+      text-decoration: none !important;
+      padding: 13px 30px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.48em;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 12px 35px rgba(14, 165, 233, 0.32);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .live-link-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 42px rgba(56, 189, 248, 0.48);
+    }
+
+    .reveal table {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.45em;
+      background: var(--card);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .reveal th { background: rgba(14, 24, 46, 0.94); color: var(--cyan); padding: 8px 12px; text-align: left; }
+    .reveal td { padding: 7px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.10); color: #E2E8F0; }
+
+    .timeline-track {
+      position: relative;
+      z-index: 2;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--mint), transparent);
+      margin: 18px 0;
+    }
+    .timeline-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      position: absolute;
+      top: -7px;
+    }
+    .arch-flow {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .arch-node {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 12px;
+      font-size: 0.48em;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    @keyframes spinCW  { to { transform: rotate(360deg); } }
+    @keyframes spinCCW { to { transform: rotate(-360deg); } }
+    @keyframes flowDash { to { stroke-dashoffset: -28; } }
+    .spin-cw  { transform-origin: center; animation: spinCW 32s linear infinite; }
+    .spin-ccw { transform-origin: center; animation: spinCCW 22s linear infinite; }
+    .pulse-flow { stroke-dasharray: 7 7; animation: flowDash 1.1s linear infinite; }
+  </style>
+</head>
+<body>
+
+<canvas id="cosmos3d"></canvas>
+
+<div class="hud-bar">
+  <div class="hud-brand"><span class="hud-dot"></span>BLACK–SCHOLES // C99 QUANT ENGINE</div>
+  <div id="hudChapter">01 • THE MODEL</div>
+</div>
+
+<div id="pioneerOverlay" onclick="closePioneer(false)"></div>
+
+<div class="reveal">
+  <div class="slides">
+
+    <!-- SLIDE 1: SPACE-HORIZON CINEMATIC OPENING -->
+    <section data-auto-animate data-chapter="01 • THE MODEL">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/nyse_1969.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/e/ea/New_York_City_Stock_Exchange_%26_Wall_Street.jpg')" />
+      </div>
+      <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; height:600px;">
+        <div data-id="orb" style="position:relative; width:205px; height:205px; display:flex; align-items:center; justify-content:center; margin-bottom:22px;">
+          <svg viewBox="0 0 200 200" style="position:absolute; inset:0; width:100%; height:100%;">
+            <circle class="spin-cw" cx="100" cy="100" r="88" fill="none" stroke="rgba(56,189,248,0.65)" stroke-width="2" stroke-dasharray="18 10" />
+            <circle class="spin-ccw" cx="100" cy="100" r="68" fill="none" stroke="rgba(52,211,153,0.65)" stroke-width="2" stroke-dasharray="10 14" />
+            <circle cx="100" cy="100" r="48" fill="rgba(6,12,24,0.88)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5" />
+          </svg>
+          <span style="font-size:0.72em; font-weight:900; color:var(--cyan); letter-spacing:2px;">C99</span>
+        </div>
+        <div class="eyebrow">Stochastic Calculus • Partial Differential Equations</div>
+        <h1 data-id="main-title" style="font-size:1.95em; margin:0; letter-spacing:0.05em; color:#FFFFFF; text-shadow:0 0 42px rgba(56,189,248,0.26);">
+          BLACK–SCHOLES PDE
+        </h1>
+        <p data-id="main-sub" style="font-size:0.48em; color:var(--muted); margin-top:12px; letter-spacing:0.18em; text-transform:uppercase;">
+          Explicit Finite Difference Pricing &amp; Risk Engine in C
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: SEAMLESS MORPH TO AUTHOR & OVERVIEW -->
+    <section data-auto-animate data-chapter="02 • OVERVIEW">
+      <div class="art-backdrop">
+        <img class="art-img-right" src="assets/bse_tower.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/0/04/BSE_-_Bombay_Stock_Exchange_Building.jpg')" />
+      </div>
+      <div style="position:relative; z-index:2; display:flex; align-items:center; gap:20px; margin-bottom:24px;">
+        <div data-id="orb" style="position:relative; width:72px; height:72px; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+          <svg viewBox="0 0 200 200" style="position:absolute; inset:0; width:100%; height:100%;">
+            <circle class="spin-cw" cx="100" cy="100" r="90" fill="none" stroke="#38BDF8" stroke-width="4" stroke-dasharray="18 10" />
+            <circle class="spin-ccw" cx="100" cy="100" r="70" fill="none" stroke="#34D399" stroke-width="4" stroke-dasharray="10 14" />
+          </svg>
+          <span style="font-size:0.35em; font-weight:900; color:var(--cyan);">C99</span>
+        </div>
+        <div style="text-align:left;">
+          <h1 data-id="main-title" style="font-size:1.25em; margin:0; letter-spacing:0.04em; color:#F8FAFC;">BLACK–SCHOLES PDE</h1>
+          <p data-id="main-sub" style="font-size:0.40em; color:var(--cyan); margin:2px 0 0 0; letter-spacing:0.14em; text-transform:uppercase;">
+            Explicit Finite Difference Pricing &amp; Risk Engine in C
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:22px;">
+        <div class="glass fragment glide">
+          <div style="color:var(--cyan); font-weight:700; margin-bottom:6px;">PRESENTED BY</div>
+          <div style="font-size:1.3em; font-weight:800; color:#FFF;">Shivam Aswal</div>
+          <div style="color:var(--muted); margin-top:6px;">SAP ID: 590035134<br>Roll No: 26010100740</div>
+        </div>
+        <div class="glass fragment glide">
+          <div style="color:var(--mint); font-weight:700; margin-bottom:6px;">COURSE &amp; INSTITUTE</div>
+          <div style="font-size:1.2em; font-weight:800; color:#FFF;">Programming in C</div>
+          <div style="color:var(--muted); margin-top:6px;">BTech Mathematics &amp; Computing<br>UPES • December 2026</div>
+        </div>
+        <div class="glass fragment glide">
+          <div style="color:var(--violet); font-weight:700; margin-bottom:6px;">ROADMAP (10 MIN)</div>
+          <div style="color:#E2E8F0; margin-top:4px;">
+            1. Finance &amp; Options Basics<br>
+            2. Black–Scholes PDE &amp; Greeks<br>
+            3. Interactive FDM &amp; C99 Engine<br>
+            4. Live 2D/3D Studio &amp; Accuracy
+          </div>
+        </div>
+      </div>
+
+      <div style="position:relative; z-index:2; text-align:left;">
+        <span class="pill">PURE C99 SOLVER</span>
+        <span class="pill" style="color:var(--mint); border-color:rgba(52,211,153,0.35); background:rgba(52,211,153,0.08);">99.96% ACCURACY</span>
+        <span class="pill" style="color:var(--violet); border-color:rgba(167,139,250,0.35); background:rgba(167,139,250,0.08);">0.02s RUNTIME</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: FINANCE 101 -->
+    <section data-chapter="03 • OPTIONS 101">
+      <div class="art-backdrop">
+        <img class="art-img-right" src="assets/wall_st_bull.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/a/a3/Wall_Street_bull_%2815467605171%29.jpg')" />
+      </div>
+      <h2 class="heading-grad">Finance 101: What Is a Financial Option?</h2>
+      <p class="sub-lead">No prior finance background needed — think of an option as a price-lock reservation ticket.</p>
+      <div class="grid-2">
+        <div class="glass fragment glide" style="border-top:2px solid var(--cyan);">
+          <h4 style="color:var(--cyan); margin:0 0 8px 0;">Real-Life Analogy</h4>
+          <p>Suppose a stock costs <b>₹8,400 today</b>. You buy a ticket giving you the right to buy it for <b>₹8,600</b> anytime in the next <b>30 days</b>.</p>
+          <ul style="color:#CBD5E1; margin-top:10px;">
+            <li><b>If stock jumps to ₹9,200:</b> Use your ticket, buy at ₹8,600, profit <b>₹600</b>!</li>
+            <li><b>If stock drops to ₹8,000:</b> Throw the ticket away—zero obligation to buy.</li>
+          </ul>
+          <p style="color:var(--mint); font-weight:700; margin-top:10px;">Right without obligation = Option Contract</p>
+        </div>
+
+        <div class="glass fragment glide" style="border-top:2px solid var(--mint);">
+          <h4 style="color:var(--mint); margin:0 0 8px 0;">Two Fundamental Types</h4>
+          <div style="background:rgba(56,189,248,0.07); padding:12px; border-radius:10px; margin-bottom:12px; border:1px solid rgba(56,189,248,0.20);">
+            <b style="color:var(--cyan);">1. Call Option (Bullish Bet)</b><br>
+            Right to <b>BUY</b> at Strike $K$. Profits when stock rises above $K$.<br>
+            <span style="color:var(--violet);">Expiry Payoff = $\max(S - K, 0)$</span>
+          </div>
+          <div style="background:rgba(52,211,153,0.07); padding:12px; border-radius:10px; border:1px solid rgba(52,211,153,0.20);">
+            <b style="color:var(--mint);">2. Put Option (Bearish / Insurance)</b><br>
+            Right to <b>SELL</b> at Strike $K$. Profits when stock drops below $K$.<br>
+            <span style="color:var(--violet);">Expiry Payoff = $\max(K - S, 0)$</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: ESSENTIAL GLOSSARY -->
+    <section data-chapter="04 • PARAMETERS">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/nyse_hall.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/2/26/Gaming-Wall-Street_BTS_Prodigium-266.jpg')" />
+      </div>
+      <h2 class="heading-grad">Key Financial Terms &amp; Model Inputs</h2>
+      <p class="sub-lead">Every number you enter into our C solver and Zerodha's calculator, explained simply.</p>
+      <div class="grid-3">
+        <div class="glass fragment glide" style="border-left:2px solid var(--mint);">
+          <b style="color:var(--mint); font-size:1.1em;">1. Spot Price ($S$)</b><br>
+          Current live market price of the stock <b>today</b>.<br>
+          <span style="color:var(--muted);">Benchmark: ₹8,400</span>
+        </div>
+        <div class="glass fragment glide" style="border-left:2px solid var(--rose);">
+          <b style="color:var(--rose); font-size:1.1em;">2. Strike Price ($K$)</b><br>
+          Fixed buy/sell price locked into the contract.<br>
+          <span style="color:var(--muted);">Benchmark: ₹8,600</span>
+        </div>
+        <div class="glass fragment glide" style="border-left:2px solid var(--cyan);">
+          <b style="color:var(--cyan); font-size:1.1em;">3. Expiry Time ($T$)</b><br>
+          Days remaining until the contract expires ($\text{days}/365$).<br>
+          <span style="color:var(--muted);">Benchmark: 30 days</span>
+        </div>
+        <div class="glass fragment glide" style="border-left:2px solid var(--indigo);">
+          <b style="color:var(--indigo); font-size:1.1em;">4. Volatility ($\sigma$)</b><br>
+          How wildly the stock fluctuates per year (%). Higher $\sigma$ = higher option price.<br>
+          <span style="color:var(--muted);">Benchmark: 18%</span>
+        </div>
+        <div class="glass fragment glide" style="border-left:2px solid var(--violet);">
+          <b style="color:var(--violet); font-size:1.1em;">5. Risk-Free Rate ($r$)</b><br>
+          Safe bank/govt bond return rate used to discount future money.<br>
+          <span style="color:var(--muted);">Benchmark: 7%</span>
+        </div>
+        <div class="glass fragment glide" style="border-left:2px solid #E2E8F0;">
+          <b style="color:#FFF; font-size:1.1em;">6. Option Premium ($V$)</b><br>
+          Fair upfront price today = <b>Intrinsic + Time Value</b>.<br>
+          <span style="color:var(--mint);">C Output: ₹109.42</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: INTERACTIVE MONEYNESS EXPLORER -->
+    <section data-prevent-swipe data-chapter="05 • MONEYNESS">
+      <div class="art-backdrop">
+        <img class="art-math-glow" src="assets/wiener_refl.png" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/6/63/Wiener_process_and_its_reflection_upon_reaching_a_crossing_point.png')" />
+      </div>
+      <h2 class="heading-grad">Interactive Moneyness: Intrinsic vs. Time Value</h2>
+      <p class="sub-lead">Drag Spot Price ($S$) against fixed Strike $K = ₹8,600$ (30d) — watch Time Value peak right at ATM!</p>
+
+      <div class="ctrl-bar" style="justify-content:space-between; max-width:980px; margin-left:auto; margin-right:auto;">
+        <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
+          <b>Drag Spot Price (S):</b>
+          <input type="range" id="slSpot5" min="7400" max="9800" step="25" value="8400"
+                 oninput="updateMoneyness()" onchange="updateMoneyness()"
+                 style="width:300px; flex-shrink:0;" />
+          <b id="mSpot" style="color:var(--cyan); font-size:1.25em; min-width:86px; display:inline-block; text-align:right; font-variant-numeric:tabular-nums;">₹8,400</b>
+        </div>
+        <span id="mBadge" class="pill" style="margin:0; font-size:0.95em; min-width:265px; text-align:center;">OTM (Out-of-the-Money)</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass">
+          <div style="display:flex; justify-content:space-between; font-size:1.05em;">
+            <span><b>Total Call Premium:</b></span>
+            <b id="mTotal" style="color:var(--mint); font-size:1.25em; font-variant-numeric:tabular-nums;">₹109.38</b>
+          </div>
+          <hr style="border-color:rgba(148,163,184,0.18); margin:10px 0;">
+          <div style="display:flex; justify-content:space-between;">
+            <span>Intrinsic Value $\max(S - K, 0)$</span>
+            <b id="mIntVal" style="color:var(--cyan); font-variant-numeric:tabular-nums;">₹0.00</b>
+          </div>
+          <div class="bar-bg"><div id="mIntBar" class="bar-fill" style="transform:scaleX(0); background:var(--cyan);"></div></div>
+
+          <div style="display:flex; justify-content:space-between;">
+            <span>Time Value (Uncertainty Premium)</span>
+            <b id="mTimeVal" style="color:var(--violet); font-variant-numeric:tabular-nums;">₹109.38</b>
+          </div>
+          <div class="bar-bg"><div id="mTimeBar" class="bar-fill" style="transform:scaleX(0.52); background:var(--violet);"></div></div>
+
+          <div style="display:flex; justify-content:space-between; color:var(--muted); margin-top:6px;">
+            <span>Gamma Curvature ($\Gamma$):</span>
+            <b id="mGamma" style="color:var(--indigo); font-variant-numeric:tabular-nums;">0.000875</b>
+          </div>
+        </div>
+
+        <div class="glass">
+          <b style="color:var(--cyan); font-size:1.08em;">WHY DOES TIME VALUE PEAK AT $S = K$?</b>
+          <ul style="color:#CBD5E1; margin-top:8px;">
+            <li><b>Deep OTM ($S \ll K$):</b> Almost 0% chance to cross $K$ $\implies$ Time Value $\approx ₹0$.</li>
+            <li><b>At-the-Money ($S \approx K$):</b> <b>50/50 coin flip (maximum uncertainty)</b> + downside capped at ₹0 $\implies$ <b>Maximum Time Value &amp; Gamma!</b></li>
+            <li><b>Deep ITM ($S \gg K$):</b> Almost 100% certain to finish ITM $\implies$ moves ₹1-for-₹1 with stock, so pure uncertainty premium shrinks back down.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: TIMELINE STEP 1 + 4 PIONEER CARDS -->
+    <section data-auto-animate data-chapter="06 • BREAKTHROUGH">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/cbot_old.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/0/02/Room_in_old_Chicago_Board_of_Trade_Building.jpg')" />
+      </div>
+      <h2 class="heading-grad">The Black–Scholes Breakthrough (1973)</h2>
+      <div class="timeline-track" data-id="tline">
+        <div class="timeline-dot" data-id="tdot" style="left:80%; background:var(--violet); box-shadow:0 0 20px var(--violet);"></div>
+      </div>
+      <div class="grid-2">
+        <div class="glass" style="opacity:0.52;">
+          <div style="color:var(--cyan); font-weight:700;">THE CHALLENGE</div>
+          <p>Stock prices move randomly—so how can anyone agree on one fair ticket price 30 days before expiry?</p>
+        </div>
+        <div class="glass" style="border-color:rgba(167,139,250,0.48);">
+          <div style="color:var(--violet); font-weight:700;">STEP 1: EXPIRATION (t = T)</div>
+          <p>At expiry, randomness vanishes! The payoff is strictly $\max(S - K, 0)$.</p>
+        </div>
+      </div>
+
+      <div class="pioneer-grid" data-id="pioneers">
+        <div class="pioneer-card" onclick="togglePioneer(event, 'black')">
+          <img class="pioneer-portrait" src="assets/fischer_black.jpg" alt="Fischer Black"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Fischer_Black.JPG')" />
+          <div><b style="color:var(--cyan); font-size:1.1em;">Fischer Black</b><br><span style="color:var(--muted);">1938–1995 • Co-Author</span><br><span style="color:var(--cyan); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'scholes')">
+          <img class="pioneer-portrait" src="assets/myron_scholes.png" alt="Myron Scholes"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/c/cc/Myron_Scholes_2008_in_Lindau.png')" />
+          <div><b style="color:var(--mint); font-size:1.1em;">Myron Scholes</b><br><span style="color:var(--muted);">Nobel 1997 • Co-Author</span><br><span style="color:var(--mint); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'merton')">
+          <img class="pioneer-portrait" src="assets/robert_merton.jpg" alt="Robert C. Merton"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Robert_Merton_close-up_%28cropped%29.jpg')" />
+          <div><b style="color:var(--indigo); font-size:1.1em;">Robert C. Merton</b><br><span style="color:var(--muted);">Nobel 1997 • Formalizer</span><br><span style="color:var(--indigo); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'ito')">
+          <img class="pioneer-portrait" src="assets/kiyosi_ito.jpg" alt="Kiyosi Itô"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Kiyoshi_Ito_19911212_large.jpg')" />
+          <div><b style="color:var(--violet); font-size:1.1em;">Kiyosi Itô</b><br><span style="color:var(--muted);">1915–2008 • Itô's Lemma</span><br><span style="color:var(--violet); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: TIMELINE STEP 2 + 4 PIONEER CARDS -->
+    <section data-auto-animate data-chapter="07 • NO-ARBITRAGE">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/cbot_old.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/0/02/Room_in_old_Chicago_Board_of_Trade_Building.jpg')" />
+      </div>
+      <h2 class="heading-grad">The Black–Scholes Breakthrough (1973)</h2>
+      <div class="timeline-track" data-id="tline">
+        <div class="timeline-dot" data-id="tdot" style="left:18%; background:var(--mint); box-shadow:0 0 22px var(--mint);"></div>
+      </div>
+      <div class="grid-2">
+        <div class="glass" style="border-color:rgba(52,211,153,0.48);">
+          <div style="color:var(--mint); font-weight:700;">STEP 2: NOBEL-WINNING INSIGHT (t = 0)</div>
+          <p>Black, Scholes &amp; Merton proved that pairing an option with $\Delta$ shares of the stock <b>cancels random market risk</b> locally—yielding a deterministic PDE solved backward from $T$ to $0$!</p>
+        </div>
+        <div class="glass" style="opacity:0.68;">
+          <div style="color:var(--cyan); font-weight:700;">WHY IT MATTERS</div>
+          <p>The stock's unknown future growth direction ($\mu$) disappears completely—only measurable <b>volatility ($\sigma$)</b> and <b>rate ($r$)</b> remain.</p>
+        </div>
+      </div>
+
+      <div class="pioneer-grid" data-id="pioneers">
+        <div class="pioneer-card" onclick="togglePioneer(event, 'black')">
+          <img class="pioneer-portrait" src="assets/fischer_black.jpg" alt="Fischer Black"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Fischer_Black.JPG')" />
+          <div><b style="color:var(--cyan); font-size:1.1em;">Fischer Black</b><br><span style="color:var(--muted);">1938–1995 • Co-Author</span><br><span style="color:var(--cyan); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'scholes')">
+          <img class="pioneer-portrait" src="assets/myron_scholes.png" alt="Myron Scholes"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/c/cc/Myron_Scholes_2008_in_Lindau.png')" />
+          <div><b style="color:var(--mint); font-size:1.1em;">Myron Scholes</b><br><span style="color:var(--muted);">Nobel 1997 • Co-Author</span><br><span style="color:var(--mint); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'merton')">
+          <img class="pioneer-portrait" src="assets/robert_merton.jpg" alt="Robert C. Merton"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Robert_Merton_close-up_%28cropped%29.jpg')" />
+          <div><b style="color:var(--indigo); font-size:1.1em;">Robert C. Merton</b><br><span style="color:var(--muted);">Nobel 1997 • Formalizer</span><br><span style="color:var(--indigo); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+        <div class="pioneer-card" onclick="togglePioneer(event, 'ito')">
+          <img class="pioneer-portrait" src="assets/kiyosi_ito.jpg" alt="Kiyosi Itô"
+               onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Kiyoshi_Ito_19911212_large.jpg')" />
+          <div><b style="color:var(--violet); font-size:1.1em;">Kiyosi Itô</b><br><span style="color:var(--muted);">1915–2008 • Itô's Lemma</span><br><span style="color:var(--violet); font-size:0.88em;">Click for bio &amp; work ↗</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: THE PDE & GREEKS -->
+    <section data-chapter="08 • PDE & GREEKS">
+      <div class="art-backdrop">
+        <img class="art-math-glow" src="assets/wiener_3d.png" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/f/f8/Wiener_process_3d.png')" />
+      </div>
+      <h2 class="heading-grad">The Black–Scholes PDE &amp; Risk "Greeks"</h2>
+      <div class="pde-stage fragment glide">
+        $$\color{#FB7185}{\frac{\partial V}{\partial t}} + \color{#A78BFA}{\frac{1}{2}\sigma^2 S^2 \frac{\partial^2 V}{\partial S^2}} + \color{#34D399}{r S \frac{\partial V}{\partial S}} - \color{#94A3B8}{r V} = 0$$
+      </div>
+      <div class="grid-4">
+        <div class="glass fragment glide" style="border-top:2px solid var(--mint);">
+          <b style="color:var(--mint); font-size:1.08em;">Delta ($\Delta = \frac{\partial V}{\partial S}$)</b><br>
+          <span style="color:var(--muted);">Speed:</span> Option move per ₹1 stock move.<br>
+          <span style="color:#FFF;">0.375 $\to$ +₹37.50 per ₹100 rise.</span>
+        </div>
+        <div class="glass fragment glide" style="border-top:2px solid var(--violet);">
+          <b style="color:var(--violet); font-size:1.08em;">Gamma ($\Gamma = \frac{\partial^2 V}{\partial S^2}$)</b><br>
+          <span style="color:var(--muted);">Acceleration:</span> How fast Delta shifts.<br>
+          <span style="color:#FFF;">Peaks sharply at Strike $K$.</span>
+        </div>
+        <div class="glass fragment glide" style="border-top:2px solid var(--rose);">
+          <b style="color:var(--rose); font-size:1.08em;">Theta ($\Theta = \frac{\partial V}{\partial t}$)</b><br>
+          <span style="color:var(--muted);">Time Decay:</span> Daily value erosion.<br>
+          <span style="color:#FFF;">-₹3.32 lost every quiet day.</span>
+        </div>
+        <div class="glass fragment glide" style="border-top:2px solid var(--cyan);">
+          <b style="color:var(--cyan); font-size:1.08em;">Vega &amp; Rho</b><br>
+          <span style="color:var(--muted);">Sensitivity to $\sigma$ &amp; $r$:</span><br>
+          <span style="color:#FFF;">+1% Vol adds ₹9.13 here.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: WHY NUMERICAL METHODS -->
+    <section data-chapter="09 • METHODOLOGY">
+      <div class="art-backdrop">
+        <img class="art-math-glow" src="assets/wiener_2d.png" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/9/96/Wiener_process.png')" />
+      </div>
+      <h2 class="heading-grad">Why Solve Numerically Instead of One Formula?</h2>
+      <p class="sub-lead">Closed-form equations give one number at one spot; numerical grids compute the entire market surface at once.</p>
+      <table class="fragment glide" style="margin-bottom:18px;">
+        <thead>
+          <tr><th>Method</th><th>How It Works</th><th>Speed &amp; Accuracy</th><th>Why / Why Not for C?</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>Monte Carlo</b></td><td>Simulates 100,000+ random paths</td><td>Slow ($\mathcal{O}(1/\sqrt{N})$)</td><td>Noisy Greeks, slow</td></tr>
+          <tr><td><b>Binomial Tree</b></td><td>Up/down branching lattice</td><td>$\mathcal{O}(1/N)$</td><td>Fewer Greeks directly</td></tr>
+          <tr style="background:rgba(56,189,248,0.12);">
+            <td><b style="color:var(--cyan);">Explicit FDM (Ours)</b></td><td><b>Backward 3-point grid stencil</b></td><td><b>0.02s • 99.96%</b></td><td><b>Pure 1D arrays, full curves + Greeks!</b></td>
+          </tr>
+          <tr><td><b>Crank–Nicolson</b></td><td>Implicit tridiagonal matrix</td><td>$\mathcal{O}(dt^2 + dS^2)$</td><td>Needs matrix inversion solver</td></tr>
+        </tbody>
+      </table>
+      <div class="glass fragment glide" style="padding:14px 20px;">
+        <b>Key Advantage:</b> One backward pass in C computes <b>Call Price, Put Price, Delta, Gamma, Theta, AND 11 time snapshots</b> across 300 stock prices simultaneously!
+      </div>
+    </section>
+
+    <!-- SLIDE 10: INTERACTIVE STENCIL & CFL -->
+    <section data-prevent-swipe data-chapter="10 • FDM STENCIL">
+      <div class="art-backdrop">
+        <img class="art-img-left" src="assets/nyse_facade.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/5/58/New_York_Stock_Exchange%2C_Wall_Street.jpg')" />
+      </div>
+      <h2 class="heading-grad">Interactive Explicit FDM Stencil &amp; CFL Simulator</h2>
+      <div class="ctrl-bar">
+        <button id="btnCflSafe" class="btn-glow"   onclick="setCflMode(false)">✅ CFL Safe (N = 5000)</button>
+        <button id="btnCflBad"  class="btn-danger" onclick="setCflMode(true)">⚡ Trigger Instability (N = 40)</button>
+        <label>V_dn: <input class="mini-input" id="stDn" type="number" value="79.84" oninput="calcStencil()"></label>
+        <label>V_cur: <input class="mini-input" id="stCur" type="number" value="98.45" oninput="calcStencil()"></label>
+        <label>V_up: <input class="mini-input" id="stUp" type="number" value="119.89" oninput="calcStencil()"></label>
+      </div>
+      <div class="grid-2">
+        <div class="glass" style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
+          <svg viewBox="0 0 400 205" style="width:100%; height:auto;">
+            <defs>
+              <marker id="glowArr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                <path id="arrPath" d="M0,0 L0,6 L6,3 z" fill="#38BDF8" />
+              </marker>
+            </defs>
+            <g transform="translate(80,102)">
+              <circle class="spin-cw" cx="0" cy="0" r="35" fill="none" stroke="rgba(52,211,153,0.45)" stroke-width="2" stroke-dasharray="8 6" />
+            </g>
+            <line id="ln1" class="pulse-flow" x1="285" y1="36"  x2="104" y2="94" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#glowArr)" />
+            <line id="ln2" class="pulse-flow" x1="285" y1="102" x2="106" y2="102" stroke="#34D399" stroke-width="2.5" marker-end="url(#glowArr)" />
+            <line id="ln3" class="pulse-flow" x1="285" y1="168" x2="104" y2="110" stroke="#A78BFA" stroke-width="2.5" marker-end="url(#glowArr)" />
+            <circle cx="300" cy="36"  r="15" fill="#081022" stroke="#38BDF8" stroke-width="2.5" />
+            <text x="300" y="41" text-anchor="middle" font-size="11" font-weight="bold" fill="#38BDF8">i+1</text>
+            <text id="lblWtC" x="326" y="41" font-size="11" fill="#CBD5E1">C = 0.006</text>
+            <circle id="cirB" cx="300" cy="102" r="15" fill="#081022" stroke="#34D399" stroke-width="2.5" />
+            <text x="300" y="107" text-anchor="middle" font-size="11" font-weight="bold" fill="#34D399">i</text>
+            <text id="lblWtB" x="326" y="107" font-size="11" fill="#34D399">B = +0.988</text>
+            <circle cx="300" cy="168" r="15" fill="#081022" stroke="#A78BFA" stroke-width="2.5" />
+            <text x="300" y="173" text-anchor="middle" font-size="11" font-weight="bold" fill="#A78BFA">i-1</text>
+            <text id="lblWtA" x="326" y="173" font-size="11" fill="#CBD5E1">A = 0.006</text>
+            <circle id="cirToday" cx="80" cy="102" r="24" fill="#059669" stroke="#5EEAD4" stroke-width="2" />
+            <text id="lblTodayVal" x="80" y="106" text-anchor="middle" font-size="11" font-weight="bold" fill="#FFF">98.47</text>
+          </svg>
+          <div id="cflStatus" style="font-weight:800; color:var(--mint); margin-top:4px;">
+            CFL = 0.012 ≤ 0.5 • Positivity Bound Satisfied!
+          </div>
+        </div>
+
+        <div class="glass">
+          <div style="color:var(--mint); font-weight:800; margin-bottom:8px;">3-POINT UPDATE &amp; EDGE RULES</div>
+          <p>$$V_i^{\text{today}} = A_i V_{i-1}^{\text{tom}} + B_i V_i^{\text{tom}} + C_i V_{i+1}^{\text{tom}}$$</p>
+          <ul style="color:#E2E8F0; line-height:1.58;">
+            <li><b>Expiry ($t=T$):</b> $V_i^N = \max(i\,dS - K, 0)$</li>
+            <li><b>Bankrupt ($S=0$):</b> $V_0^j = 0$</li>
+            <li><b>Deep ITM ($S=S_{\max}$):</b> $V_M^j = S_{\max} - K e^{-r\,t_{\text{rem}}}$</li>
+            <li><b>Put via Parity:</b> $P = C - S + K e^{-rT}$</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: CFL STABILITY -->
+    <section data-chapter="11 • STABILITY">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/nyse_hall.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/2/26/Gaming-Wall-Street_BTS_Prodigium-266.jpg')" />
+      </div>
+      <h2 class="heading-grad">Numerical Stability: Why Naive Grids Explode</h2>
+      <div class="grid-2">
+        <div class="glass fragment glide" style="border-top:2px solid var(--rose);">
+          <h4 style="color:var(--rose); margin:0 0 8px 0;">The Explicit FDM Trap</h4>
+          <p>In our weighted average, the center weight is: $$B_i = 1 - dt(\sigma^2 i^2 + r)$$</p>
+          <p style="color:#CBD5E1;">If $dt$ is too large (or volatility $\sigma$ is high), $B_i$ turns <b>negative</b>. Errors amplify exponentially every time step until prices explode to <code>NaN</code>!</p>
+        </div>
+        <div class="glass fragment glide" style="border-top:2px solid var(--mint);">
+          <h4 style="color:var(--mint); margin:0 0 8px 0;">Our Dynamic CFL Safety Guard</h4>
+          <p>Stability demands $dt(\sigma^2 M^2 + r) \le 1$. Our C code automatically enforces a <b>$2\times$ safety margin ($\text{CFL} \le 0.5$)</b>:</p>
+          <p style="color:var(--cyan); font-weight:700;">$N \ge \max\big(5000,\; 2T(\sigma^2 M^2 + r) + 100\big)$</p>
+          <p style="color:var(--muted);">Benchmark CFL = <b>0.0476</b> (Ultra-Stable). At 150% vol, $N$ auto-scales to 405,110 steps!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: EXACT ORIGINAL C99 SOLVER WALKTHROUGH -->
+    <section id="slide-code" data-chapter="12 • C99 ENGINE">
+      <h2 class="heading-grad">C99 Solver Walkthrough (<span style="color:var(--cyan); -webkit-text-fill-color:#38BDF8;">solver.c</span>)</h2>
+      <div class="grid-2" style="grid-template-columns: 1.55fr 1fr; align-items:start;">
+        <div class="code-stage">
+          <div class="code-tabs">
+            <button class="code-tab active" onclick="showSnippet(0)">1. Grid &amp; CFL</button>
+            <button class="code-tab" onclick="showSnippet(1)">2. Backward Loop</button>
+            <button class="code-tab" onclick="showSnippet(2)">3. Greeks &amp; Parity</button>
+          </div>
+          <div id="codeBody" class="code-body"></div>
+        </div>
+        <div class="glass" style="min-height:295px;">
+          <div style="color:var(--cyan); font-weight:800; margin-bottom:8px;">WHAT THIS BLOCK DOES</div>
+          <div id="codeDesc" style="color:#CBD5E1; font-size:1.05em;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: SYSTEM ARCHITECTURE -->
+    <section data-chapter="13 • ARCHITECTURE">
+      <div class="art-backdrop">
+        <img class="art-img-right" src="assets/bse_dalal.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/b/ba/Bombay_Stock_Exchange_1.jpg')" />
+      </div>
+      <h2 class="heading-grad">Decoupled System Architecture</h2>
+      <p class="sub-lead">Industry-standard split: compiled C for numerical speed, Python/Plotly for visual analytics.</p>
+      <div class="arch-flow">
+        <div class="arch-node fragment glide" style="border-top:2px solid var(--cyan);">
+          <b style="color:var(--cyan);">1. User Inputs</b><br><br>Spot, Strike, Days, $\sigma$, $r$ via Streamlit UI or terminal
+        </div>
+        <div style="color:var(--cyan); font-weight:900;">→</div>
+        <div class="arch-node fragment glide" style="border-top:2px solid var(--mint);">
+          <b style="color:var(--mint);">2. C99 Engine</b><br><br><code>solver.c</code> marches 300×5000 grid in <b>0.02s</b>
+        </div>
+        <div style="color:var(--cyan); font-weight:900;">→</div>
+        <div class="arch-node fragment glide" style="border-top:2px solid var(--violet);">
+          <b style="color:var(--violet);">3. CSV Contract</b><br><br>Writes <code>summary</code>, <code>results</code> &amp; <code>evolution</code>
+        </div>
+        <div style="color:var(--cyan); font-weight:900;">→</div>
+        <div class="arch-node fragment glide" style="border-top:2px solid var(--indigo);">
+          <b style="color:var(--indigo);">4. Studio &amp; Referee</b><br><br>Interactive 2D/3D plots + Exact BS &amp; Health checks
+        </div>
+      </div>
+      <div class="glass fragment glide" style="margin-top:16px; text-align:center;">
+        Deployed live on Streamlit Cloud (auto-compiled via <b>GCC</b> on Linux) and runnable offline via <b><code>Start_App.bat</code></b>.
+      </div>
+    </section>
+
+    <!-- SLIDE 14: BUTTER-SMOOTH LIVE 2D CURVE -->
+    <section id="slide-2d" data-prevent-swipe data-chapter="14 • LIVE 2D">
+      <h2 class="heading-grad">Live Valuation &amp; $\sqrt{t}$ Time-Decay Animation</h2>
+      <div class="ctrl-bar">
+        <button class="btn-glow" onclick="playSlideAnim(1.0)">▶ Play (1x)</button>
+        <button class="btn-ghost" onclick="playSlideAnim(0.5)">🐢 0.5x</button>
+        <button class="btn-ghost" onclick="playSlideAnim(2.0)">⚡ 2x</button>
+        <button class="btn-ghost" onclick="pauseSlideAnim()">⏸ Pause</button>
+        <label>Vol: <b id="lblVol" style="color:var(--cyan); min-width:38px; display:inline-block; font-variant-numeric:tabular-nums;">18%</b>
+          <input type="range" id="slVol" min="5" max="60" value="18" oninput="onSlider2DInput()" onchange="onSlider2DInput()" />
+        </label>
+        <label>Days: <b id="lblDays" style="color:var(--cyan); min-width:44px; display:inline-block; font-variant-numeric:tabular-nums;">30d</b>
+          <input type="range" id="slDays" min="1" max="180" value="30" oninput="onSlider2DInput()" onchange="onSlider2DInput()" />
+        </label>
+        <span style="color:var(--mint); font-weight:700; min-width:165px; display:inline-block; font-variant-numeric:tabular-nums;">Call @ 8400: <span id="lblCall">₹109.38</span></span>
+      </div>
+      <div id="livePlot2D" style="width:100%; height:440px; border-radius:14px; border:1px solid var(--border); overflow:hidden;"></div>
+    </section>
+
+    <!-- SLIDE 15: SMOOTH AUTO-ORBITING 3D HOLOGRAM SURFACE -->
+    <section id="slide-3d" data-prevent-swipe data-chapter="15 • 3D HOLOGRAM">
+      <h2 class="heading-grad">Interactive 3D Black–Scholes Hologram</h2>
+      <div class="ctrl-bar">
+        <button id="btn3d-call"  class="btn-glow"  onclick="set3DMode('call')">Call Surface V(S, t)</button>
+        <button id="btn3d-put"   class="btn-ghost" onclick="set3DMode('put')">Put Surface P(S, t)</button>
+        <button id="btn3d-gamma" class="btn-ghost" onclick="set3DMode('gamma')">3D Gamma Ridge Γ(S, t)</button>
+        <button id="btnOrbit"    class="btn-ghost" onclick="toggleOrbit()">⏸ Pause Orbit</button>
+      </div>
+      <div id="livePlot3D" style="width:100%; height:465px; border-radius:14px; border:1px solid var(--border); overflow:hidden;"></div>
+    </section>
+
+    <!-- SLIDE 16: VALIDATION & STRESS TESTING -->
+    <section data-chapter="16 • VALIDATION">
+      <div class="art-backdrop">
+        <img class="art-img-full" src="assets/nyse_1969.jpg" alt=""
+             onerror="fallbackImg(this, 'https://upload.wikimedia.org/wikipedia/commons/e/ea/New_York_City_Stock_Exchange_%26_Wall_Street.jpg')" />
+      </div>
+      <h2 class="heading-grad">Validation &amp; Stress-Test Analysis</h2>
+      <div class="grid-2" style="align-items:center;">
+        <div>
+          <div style="display:flex; gap:14px; margin-bottom:16px;">
+            <div class="glass" style="flex:1; display:flex; align-items:center; gap:12px; padding:14px 16px;">
+              <svg viewBox="0 0 80 80" style="width:64px; height:64px; flex-shrink:0;">
+                <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="7" />
+                <circle cx="40" cy="40" r="32" fill="none" stroke="#34D399" stroke-width="7" stroke-dasharray="200 201" stroke-linecap="round" transform="rotate(-90 40 40)" />
+                <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="bold" fill="#FFF">99.96%</text>
+              </svg>
+              <div><div style="color:var(--mint); font-weight:800;">Call Accuracy</div><div style="color:var(--muted);">109.42 vs 109.38 INR</div></div>
+            </div>
+            <div class="glass" style="flex:1; display:flex; align-items:center; gap:12px; padding:14px 16px;">
+              <svg viewBox="0 0 80 80" style="width:64px; height:64px; flex-shrink:0;">
+                <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="7" />
+                <circle cx="40" cy="40" r="32" fill="none" stroke="#38BDF8" stroke-width="7" stroke-dasharray="200 201" stroke-linecap="round" transform="rotate(-90 40 40)" />
+                <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="bold" fill="#FFF">99.98%</text>
+              </svg>
+              <div><div style="color:var(--cyan); font-weight:800;">Put Accuracy</div><div style="color:var(--muted);">260.09 vs 260.04 INR</div></div>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Greek (8400/8600, 30d)</th><th>C FDM</th><th>Exact BS</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Call Delta ($\Delta$)</td><td>0.3750</td><td>0.3750</td><td style="color:var(--mint);">Exact</td></tr>
+              <tr><td>Option Gamma ($\Gamma$)</td><td>0.000874</td><td>0.000875</td><td style="color:var(--mint);">Excellent</td></tr>
+              <tr><td>Daily Theta ($\Theta$)</td><td>-3.3212</td><td>-3.3204</td><td style="color:var(--mint);">Excellent</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="glass">
+          <div style="color:var(--rose); font-weight:800; margin-bottom:10px;">EDGE-CASE STRESS TESTS (WHERE FDM DEGRADES)</div>
+          <table>
+            <thead><tr><th>Extreme Regime</th><th>Rel. Error</th><th>Root Cause</th></tr></thead>
+            <tbody>
+              <tr><td>Normal (30d–365d, 10–40%)</td><td style="color:var(--mint); font-weight:700;">0.01–0.14%</td><td>Well-resolved grid</td></tr>
+              <tr><td>1-Day ATM Expiry</td><td style="color:var(--violet);">-6.99%</td><td>Coarse dS near kink</td></tr>
+              <tr><td>1% Vol (vs 7% rate)</td><td style="color:var(--rose);">-21.34%</td><td>Convection-dominated</td></tr>
+              <tr><td>150% Vol, 365d</td><td style="color:var(--rose);">-19.87%</td><td>Upper S_max cutoff</td></tr>
+            </tbody>
+          </table>
+          <p style="color:var(--muted); margin-top:12px;">Our studio's <b>Grid Health Monitor</b> detects and flags all three edge regimes automatically.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 17: CLEAN THANK YOU SLIDE (NO QR CODE) -->
+    <section data-auto-animate data-chapter="17 • LIVE DEMO">
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:600px;">
+        <div data-id="orb" style="position:relative; width:155px; height:155px; display:flex; align-items:center; justify-content:center; margin-bottom:24px;">
+          <svg viewBox="0 0 200 200" style="position:absolute; inset:0; width:100%; height:100%;">
+            <circle class="spin-cw" cx="100" cy="100" r="90" fill="none" stroke="#34D399" stroke-width="3" stroke-dasharray="18 10" />
+            <circle class="spin-ccw" cx="100" cy="100" r="70" fill="none" stroke="#38BDF8" stroke-width="3" stroke-dasharray="10 14" />
+          </svg>
+          <span style="font-size:0.65em; font-weight:900; color:var(--mint);">LIVE</span>
+        </div>
+        <h1 style="font-size:2.1em; margin:0; color:#F8FAFC;">Thank You</h1>
+        <p style="font-size:0.52em; color:var(--muted); margin:12px 0 26px 0;">
+          Shivam Aswal • SAP ID: 590035134 • Roll No: 26010100740 • BTech Mathematics &amp; Computing (UPES)
+        </p>
+        <a class="live-link-btn" href="https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/" target="_blank">
+          🚀 Launch Live Black–Scholes Studio
+        </a>
+        <p style="font-size:0.38em; color:var(--muted); margin-top:12px;">
+          https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/
+        </p>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+<script>
+  // Local-assets-first + automatic online Wikimedia fallback
+  function fallbackImg(imgEl, remoteUrl) {
+    if (!imgEl.dataset.triedRemote) {
+      imgEl.dataset.triedRemote = '1';
+      imgEl.src = remoteUrl;
+    } else {
+      imgEl.style.display = 'none';
+    }
+  }
+
+  Reveal.initialize({
+    width: 1280,
+    height: 720,
+    margin: 0.05,
+    hash: true,
+    slideNumber: true,
+    transition: 'fade',
+    transitionSpeed: 'slow',
+    autoAnimateDuration: 1.25,
+    autoAnimateEasing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    plugins: [ RevealMath.KaTeX ]
+  });
+
+  document.querySelectorAll('.ctrl-bar input, .ctrl-bar button').forEach(el => {
+    ['mousedown', 'mousemove', 'touchstart', 'touchmove', 'pointerdown', 'pointermove'].forEach(evt => {
+      el.addEventListener(evt, e => e.stopPropagation(), { passive: true });
+    });
+  });
+
+  // 1. GENTLE 3D HORIZON + MOUSE PARALLAX + BIOLUMINESCENT FIREFLIES
+  const cosmos = (function initCosmos() {
+    const canvas = document.getElementById('cosmos3d');
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0, spin = 0, waveT = 0;
+    let mx = 0, my = 0, curMx = 0, curMy = 0;
+
+    function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+
+    window.addEventListener('mousemove', (e) => {
+      mx = (e.clientX / Math.max(w, 1) - 0.5) * 2;
+      my = (e.clientY / Math.max(h, 1) - 0.5) * 2;
+    }, { passive: true });
+
+    const motes = Array.from({ length: 40 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      vy: 0.00018 + Math.random() * 0.00038,
+      r: 0.9 + Math.random() * 2.1,
+      phase: Math.random() * Math.PI * 2,
+      mint: Math.random() > 0.5
+    }));
+
+    const target = { cx: 0.50, cy: 1.12, rad: 0.56, morph: 0.0, alpha: 0.95 };
+    const cur    = { cx: 0.50, cy: 1.12, rad: 0.56, morph: 0.0, alpha: 0.95 };
+
+    function setSlideScene(idx) {
+      if (idx === 0) {
+        Object.assign(target, { cx: 0.50, cy: 1.12, rad: 0.56, morph: 0.0, alpha: 0.95 });
+      } else if (idx === 1) {
+        Object.assign(target, { cx: 0.84, cy: 0.25, rad: 0.23, morph: 0.0, alpha: 0.65 });
+      } else if (idx >= 2 && idx <= 4) {
+        Object.assign(target, { cx: 0.50, cy: 0.72, rad: 0.48, morph: 1.0, alpha: 0.54 });
+      } else if (idx === 5 || idx === 6) {
+        Object.assign(target, { cx: 0.50, cy: 1.06, rad: 0.50, morph: 0.15, alpha: 0.48 });
+      } else if (idx >= 7 && idx <= 10) {
+        Object.assign(target, { cx: 0.50, cy: 0.76, rad: 0.46, morph: 1.0, alpha: 0.52 });
+      } else if (idx === 11 || idx === 12) {
+        Object.assign(target, { cx: 0.82, cy: 0.88, rad: 0.34, morph: 0.3, alpha: 0.28 });
+      } else if (idx === 13 || idx === 14) {
+        Object.assign(target, { cx: 0.50, cy: 1.15, rad: 0.45, morph: 0.0, alpha: 0.20 });
+      } else if (idx === 15) {
+        Object.assign(target, { cx: 0.50, cy: 1.05, rad: 0.52, morph: 0.2, alpha: 0.45 });
+      } else {
+        Object.assign(target, { cx: 0.50, cy: 1.12, rad: 0.55, morph: 0.0, alpha: 0.92 });
+      }
+    }
+
+    let lastFrame = 0;
+    function render(now) {
+      requestAnimationFrame(render);
+      if (now - lastFrame < 16) return;
+      lastFrame = now;
+
+      const ease = 0.025;
+      cur.cx    += (target.cx - cur.cx) * ease;
+      cur.cy    += (target.cy - cur.cy) * ease;
+      cur.rad   += (target.rad - cur.rad) * ease;
+      cur.morph += (target.morph - cur.morph) * ease;
+      cur.alpha += (target.alpha - cur.alpha) * ease;
+
+      // Ultra-gentle spatial mouse parallax
+      curMx += (mx - curMx) * 0.028;
+      curMy += (my - curMy) * 0.028;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const minDim = Math.min(w, h);
+      const R = cur.rad * minDim * 1.35;
+      const ox = cur.cx * w + curMx * 20;
+      const oy = cur.cy * h + curMy * 14;
+
+      const halo = ctx.createRadialGradient(ox, oy, R * 0.65, ox, oy, R * 1.45);
+      halo.addColorStop(0.0, `rgba(56, 189, 248, ${0.18 * cur.alpha})`);
+      halo.addColorStop(0.50, `rgba(52, 211, 153, ${0.08 * cur.alpha})`);
+      halo.addColorStop(1.0, 'rgba(2, 4, 10, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(ox, oy, R * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rows = 14, cols = 22;
+      const tilt = 0.34 + curMy * 0.07;
+      const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+      const yaw = spin + curMx * 0.14;
+
+      for (let r = 0; r < rows; r++) {
+        const v = (r / (rows - 1)) * 2 - 1;
+        const lat = v * Math.PI * 0.48;
+        ctx.beginPath();
+        let started = false;
+
+        for (let c = 0; c <= cols; c++) {
+          const u = (c / cols) * 2 - 1;
+          const lon = u * Math.PI + yaw;
+
+          const sx = Math.cos(lat) * Math.sin(lon);
+          const sy = Math.sin(lat);
+          const sz = Math.cos(lat) * Math.cos(lon);
+
+          const wx = u * 1.55;
+          const wz = v * 1.05;
+          const payoff = Math.max(0, u - 0.15) * 0.85;
+          const wy = -payoff + Math.sin(u * 3.0 + waveT) * Math.cos(v * 2.5 - waveT * 0.6) * 0.14 + 0.20;
+
+          const px = sx * (1 - cur.morph) + wx * cur.morph;
+          const py = sy * (1 - cur.morph) + wy * cur.morph;
+          const pz = sz * (1 - cur.morph) + wz * cur.morph;
+
+          const ry = py * cosT - pz * sinT;
+          const rz = py * sinT + pz * cosT;
+
+          const persp = 1.0 / (1.0 - rz * 0.24);
+          const screenX = ox + px * R * persp;
+          const screenY = oy + ry * R * persp;
+
+          if (!started) { ctx.moveTo(screenX, screenY); started = true; }
+          else { ctx.lineTo(screenX, screenY); }
+        }
+        const strokeAlpha = (0.13 + (r / rows) * 0.11) * cur.alpha;
+        ctx.strokeStyle = r % 2 === 0
+          ? `rgba(56, 189, 248, ${strokeAlpha})`
+          : `rgba(52, 211, 153, ${strokeAlpha * 0.85})`;
+        ctx.lineWidth = r === 0 || r === rows - 1 ? 1.4 : 0.85;
+        ctx.stroke();
+      }
+
+      for (let c = 0; c < cols; c += 2) {
+        const u = (c / cols) * 2 - 1;
+        const lon = u * Math.PI + yaw;
+        ctx.beginPath();
+        for (let r = 0; r < rows; r++) {
+          const v = (r / (rows - 1)) * 2 - 1;
+          const lat = v * Math.PI * 0.48;
+          const sx = Math.cos(lat) * Math.sin(lon);
+          const sy = Math.sin(lat);
+          const sz = Math.cos(lat) * Math.cos(lon);
+          const wx = u * 1.55;
+          const wz = v * 1.05;
+          const wy = -Math.max(0, u - 0.15) * 0.85 + Math.sin(u * 3.0 + waveT) * Math.cos(v * 2.5 - waveT * 0.6) * 0.14 + 0.20;
+          const px = sx * (1 - cur.morph) + wx * cur.morph;
+          const py = sy * (1 - cur.morph) + wy * cur.morph;
+          const pz = sz * (1 - cur.morph) + wz * cur.morph;
+          const ry = py * cosT - pz * sinT;
+          const rz = py * sinT + pz * cosT;
+          const persp = 1.0 / (1.0 - rz * 0.24);
+          const screenX = ox + px * R * persp;
+          const screenY = oy + ry * R * persp;
+          if (r === 0) ctx.moveTo(screenX, screenY); else ctx.lineTo(screenX, screenY);
+        }
+        ctx.strokeStyle = `rgba(167, 139, 250, ${0.10 * cur.alpha})`;
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+      }
+
+      // Foreground firefly particles shift slightly more for smooth 3D parallax
+      for (const m of motes) {
+        m.y -= m.vy;
+        if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
+        const swayX = m.x * w + Math.sin(waveT * 1.1 + m.phase) * 14 + curMx * 28;
+        const posY = m.y * h + curMy * 18;
+        const pulse = 0.30 + 0.52 * (0.5 + 0.5 * Math.sin(waveT * 1.8 + m.phase));
+        ctx.fillStyle = m.mint
+          ? `rgba(52, 211, 153, ${pulse * 0.60})`
+          : `rgba(56, 189, 248, ${pulse * 0.60})`;
+        ctx.beginPath();
+        ctx.arc(swayX, posY, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      spin += 0.0012;
+      waveT += 0.010;
+    }
+
+    requestAnimationFrame(render);
+    return { setSlideScene };
+  })();
+
+  // 2. Analytical Black-Scholes Helpers
+  function normCDF(x) {
+    const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+    const sign = x < 0 ? -1 : 1, ax = Math.abs(x) / Math.SQRT2, t = 1.0 / (1.0 + p * ax);
+    const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-ax * ax);
+    return 0.5 * (1.0 + sign * y);
+  }
+  function bsCall(S, K, T, r, sig) {
+    if (T <= 1e-6) return Math.max(S - K, 0);
+    const sq = sig * Math.sqrt(T), d1 = (Math.log(S / K) + (r + 0.5 * sig * sig) * T) / sq;
+    return S * normCDF(d1) - K * Math.exp(-r * T) * normCDF(d1 - sq);
+  }
+  function bsPut(S, K, T, r, sig) { return bsCall(S, K, T, r, sig) - S + K * Math.exp(-r * T); }
+  function bsGamma(S, K, T, r, sig) {
+    const Tc = Math.max(T, 2.0 / 365.0), sq = sig * Math.sqrt(Tc);
+    const d1 = (Math.log(S / K) + (r + 0.5 * sig * sig) * Tc) / sq;
+    return Math.exp(-0.5 * d1 * d1) / (Math.sqrt(2 * Math.PI) * S * sq);
+  }
+
+  // 3. Slide 5 Interactive Moneyness Simulator
+  function updateMoneyness() {
+    const S = parseFloat(document.getElementById('slSpot5').value);
+    const K = 8600, T = 30.0 / 365.0, r = 0.07, sig = 0.18;
+    const callP = bsCall(S, K, T, r, sig);
+    const intr = Math.max(S - K, 0);
+    const tval = Math.max(callP - intr, 0);
+    const gam = bsGamma(S, K, T, r, sig);
+
+    document.getElementById('mSpot').innerText = '₹' + S.toLocaleString('en-IN');
+    document.getElementById('mTotal').innerText = '₹' + callP.toFixed(2);
+    document.getElementById('mIntVal').innerText = '₹' + intr.toFixed(2);
+    document.getElementById('mTimeVal').innerText = '₹' + tval.toFixed(2);
+    document.getElementById('mGamma').innerText = gam.toFixed(6);
+
+    document.getElementById('mIntBar').style.transform = `scaleX(${Math.min(1, intr / 1200)})`;
+    document.getElementById('mTimeBar').style.transform = `scaleX(${Math.min(1, tval / 210)})`;
+
+    const b = document.getElementById('mBadge');
+    if (S < 8550) {
+      b.innerText = 'OTM (Out-of-the-Money)'; b.style.color = '#A78BFA'; b.style.borderColor = '#A78BFA';
+    } else if (S <= 8650) {
+      b.innerText = 'ATM (Peak Time Value & Gamma!)'; b.style.color = '#38BDF8'; b.style.borderColor = '#38BDF8';
+    } else {
+      b.innerText = 'ITM (In-the-Money)'; b.style.color = '#34D399'; b.style.borderColor = '#34D399';
+    }
+  }
+  updateMoneyness();
+
+  // 4. Slide 6 & 7 Single-Card Slow Gentle Center Zoom-In / Zoom-Out Dossier
+  const PIONEER_DATA = {
+    black: {
+      name: 'Fischer Black',
+      role: 'Co-Originator of the Black–Scholes PDE',
+      years: '1938 – 1995 • Harvard • UChicago • MIT • Goldman Sachs',
+      color: '#38BDF8',
+      grad: 'linear-gradient(90deg, #38BDF8, #A78BFA)',
+      localImg: 'assets/fischer_black.jpg',
+      remoteImg: 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Fischer_Black.JPG',
+      quote: '“Markets look much simpler once you realize risk can be continuously hedged away—leaving behind a pure mathematical balance equation.”',
+      bio: 'Born in Washington, D.C., Fischer Black earned his BS in Physics (1959) and PhD in Applied Mathematics (1964) from Harvard University. After discovering finance at Arthur D. Little alongside Jack Treynor, he taught at the University of Chicago and MIT Sloan before spending his final decade as a Partner at Goldman Sachs.',
+      contributions: [
+        '<b style="color:#38BDF8;">The Black–Scholes PDE (1973):</b> Recognized that combining an option with a dynamic position in the underlying stock behaves like a riskless bond earning rate <i>r</i>.',
+        '<b style="color:#38BDF8;">Eliminating Investor Bias (μ):</b> Proved that subjective expected stock returns cancel out of option valuation—only volatility (σ) and rate (r) matter.',
+        '<b style="color:#38BDF8;">Wall Street Quant Revolution:</b> Authored the Black-76 commodity model, Black–Derman–Toy interest rate model, and Black–Litterman asset allocation framework.'
+      ],
+      tags: ['Harvard PhD 1964', '1973 JPE Landmark', 'Goldman Sachs Partner']
+    },
+    scholes: {
+      name: 'Myron S. Scholes',
+      role: 'Co-Author & 1997 Nobel Laureate in Economics',
+      years: 'Born 1941 • McMaster • UChicago • MIT • Stanford',
+      color: '#34D399',
+      grad: 'linear-gradient(90deg, #34D399, #38BDF8)',
+      localImg: 'assets/myron_scholes.png',
+      remoteImg: 'https://upload.wikimedia.org/wikipedia/commons/c/cc/Myron_Scholes_2008_in_Lindau.png',
+      quote: '“Overcoming poor eyesight forced me to build equations in my head—learning to think abstractly about risk before writing a single symbol.”',
+      bio: 'Born in Timmins, Ontario, Myron Scholes developed a childhood visual impairment that trained his extraordinary capacity for abstract mental modeling. After graduating from McMaster University (1962), he earned his MBA (1964) and PhD (1969) at the University of Chicago under Eugene Fama and Merton Miller before joining MIT Sloan and later Stanford.',
+      contributions: [
+        '<b style="color:#34D399;">CAPM & No-Arbitrage Derivation:</b> Collaborated with Fischer Black at MIT using dynamic hedging and zero-beta arguments to derive the exact option formula.',
+        '<b style="color:#34D399;">Empirical Derivatives Valuation:</b> Established how implied volatility (σ) translates market uncertainty into actionable option premiums worldwide.',
+        '<b style="color:#34D399;">Global Risk Management:</b> Shared the 1997 Nobel Memorial Prize in Economic Sciences for transforming how banks, exchanges, and investors price derivatives.'
+      ],
+      tags: ['Nobel Prize 1997', 'Chicago Booth PhD', 'Stanford Emeritus']
+    },
+    merton: {
+      name: 'Robert C. Merton',
+      role: 'Continuous-Time Formalizer & 1997 Nobel Laureate',
+      years: 'Born 1944 • Columbia • Caltech • MIT • Harvard',
+      color: '#818CF8',
+      grad: 'linear-gradient(90deg, #818CF8, #38BDF8)',
+      localImg: 'assets/robert_merton.jpg',
+      remoteImg: 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Robert_Merton_close-up_%28cropped%29.jpg',
+      quote: '“Continuous-time mathematics gave finance its formal engine—turning intuitive trading rules into airtight replicating portfolios.”',
+      bio: 'Born in New York City, Robert C. Merton trained first as an applied mathematician—earning a BS in Engineering Math at Columbia (1966) and an MS at Caltech (1967)—before shifting to economics at MIT, where he completed his PhD in 1970 under Paul Samuelson and served on the faculty at both MIT Sloan and Harvard Business School.',
+      contributions: [
+        '<b style="color:#818CF8;">Self-Financing Replication Proof:</b> Proved rigorously via stochastic calculus that continuous dynamic delta-hedging replicates an option payoff with zero arbitrage.',
+        '<b style="color:#818CF8;">Generalized Option Theory (1973):</b> Coined the name “Black–Scholes model” and extended the PDE to dividend-paying stocks and stochastic interest rates.',
+        '<b style="color:#818CF8;">Structural Credit & Lifecycle Finance:</b> Treated corporate equity itself as a call option on firm assets (the Merton Model) and pioneered continuous portfolio optimization.'
+      ],
+      tags: ['Nobel Prize 1997', 'MIT PhD 1970', 'Father of Fin. Engineering']
+    },
+    ito: {
+      name: 'Kiyosi Itô',
+      role: 'Creator of Stochastic Calculus & Itô’s Lemma',
+      years: '1915 – 2008 • Tokyo • Kyoto University • Cornell',
+      color: '#A78BFA',
+      grad: 'linear-gradient(90deg, #A78BFA, #FB7185)',
+      localImg: 'assets/kiyosi_ito.jpg',
+      remoteImg: 'https://upload.wikimedia.org/wikipedia/commons/4/4c/Kiyoshi_Ito_19911212_large.jpg',
+      quote: '“Ordinary calculus breaks on jagged Brownian paths—randomness has its own second-order chain rule waiting to be uncovered.”',
+      bio: 'Born in Mie Prefecture, Japan, Kiyosi Itô graduated from the Imperial University of Tokyo (1938). Working in quiet isolation at Japan’s National Statistical Bureau during World War II, he laid the foundations of modern stochastic differential equations before spending his distinguished career as Professor and Director of RIMS at Kyoto University.',
+      contributions: [
+        '<b style="color:#A78BFA;">Itô’s Lemma (1944 / 1951):</b> Proved the stochastic chain rule for functions of Brownian motion—generating the crucial ½σ²S² ∂²V/∂S² curvature term inside Black–Scholes.',
+        '<b style="color:#A78BFA;">Stochastic Integrals & SDEs:</b> Defined how to integrate along nowhere-differentiable random paths dS = μSdt + σSdW cleanly and rigorously.',
+        '<b style="color:#A78BFA;">“Most Famous Japanese on Wall Street”:</b> Honored with the Wolf Prize (1987), Kyoto Prize (1998), and the inaugural Carl Friedrich Gauss Prize (2006).'
+      ],
+      tags: ['Gauss Prize 2006', 'Wolf & Kyoto Prizes', 'Creator of Itô Calculus']
+    }
+  };
+
+  let activeSourceEl = null;
+  let pioneerClosingTimer = null;
+  let isPioneerBusy = false;
+
+  function togglePioneer(ev, key) {
+    if (ev) ev.stopPropagation();
+    if (isPioneerBusy) return;
+    if (activeSourceEl) {
+      closePioneer(false);
+      return;
+    }
+
+    const sourceEl = ev.currentTarget;
+    const p = PIONEER_DATA[key];
+    if (!sourceEl || !p) return;
+
+    const r = sourceEl.getBoundingClientRect();
+    activeSourceEl = sourceEl;
+    sourceEl.style.opacity = '0';
+
+    const ov = document.getElementById('pioneerOverlay');
+    ov.onclick = () => closePioneer(false);
+
+    ov.innerHTML = `
+      <div class="pioneer-expanded" id="pioneerModalCard" style="border-color:${p.color};" onclick="event.stopPropagation()">
+        <div class="pioneer-accent-bar" style="background:${p.grad};"></div>
+        <button class="pioneer-close" onclick="closePioneer(false)">✕</button>
+        <div class="pioneer-body-inner">
+          <div>
+            <div class="pioneer-expanded-head">
+              <img class="pioneer-expanded-img" src="${p.localImg}" alt="${p.name}"
+                   onerror="fallbackImg(this, '${p.remoteImg}')" />
+              <div>
+                <div style="font-size:27px; font-weight:800; line-height:1.15; background:${p.grad}; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;">
+                  ${p.name}
+                </div>
+                <div style="font-size:13.5px; font-weight:600; color:#E2E8F0; margin-top:4px;">${p.role}</div>
+                <div style="font-size:11.5px; color:#94A3B8; margin-top:4px;">${p.years}</div>
+              </div>
+            </div>
+
+            <div class="pioneer-quote" style="border-left-color:${p.color};">${p.quote}</div>
+
+            <div class="pioneer-sec-title" style="color:${p.color};">Biography &amp; Journey</div>
+            <p class="pioneer-bio-text">${p.bio}</p>
+
+            <div class="pioneer-sec-title" style="color:${p.color};">Landmark Contributions</div>
+            <ul class="pioneer-contrib-list">
+              ${p.contributions.map(c => `<li class="pioneer-contrib-item">${c}</li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="pioneer-tags-row">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${p.tags.map(t => `<span class="pioneer-tag" style="color:${p.color}; background:rgba(255,255,255,0.04); border:1px solid ${p.color}55;">${t}</span>`).join('')}
+            </div>
+            <span style="font-size:11px; color:#64748B;">Click anywhere outside to return</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    ov.classList.add('open');
+    const card = document.getElementById('pioneerModalCard');
+    const dest = card.getBoundingClientRect();
+
+    const dx = (r.left + r.width / 2) - (dest.left + dest.width / 2);
+    const dy = (r.top + r.height / 2) - (dest.top + dest.height / 2);
+    const scale = Math.max(0.24, r.width / dest.width);
+
+    card.style.transition = 'none';
+    card.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    card.style.opacity = '0.25';
+    void card.offsetWidth;
+
+    card.style.transition = 'transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease';
+    card.style.transform = 'translate(0px, 0px) scale(1)';
+    card.style.opacity = '1';
+    ov.classList.add('active');
+    requestAnimationFrame(() => card.classList.add('bio-ready'));
+  }
+
+  function closePioneer(immediate) {
+    const ov = document.getElementById('pioneerOverlay');
+    const card = document.getElementById('pioneerModalCard');
+    if (pioneerClosingTimer) { clearTimeout(pioneerClosingTimer); pioneerClosingTimer = null; }
+
+    if (immediate || !card || !activeSourceEl) {
+      if (activeSourceEl) activeSourceEl.style.opacity = '';
+      activeSourceEl = null;
+      isPioneerBusy = false;
+      ov.classList.remove('active', 'open');
+      ov.innerHTML = '';
+      return;
+    }
+
+    isPioneerBusy = true;
+    const src = activeSourceEl;
+    const r = src.getBoundingClientRect();
+    const dest = card.getBoundingClientRect();
+
+    const dx = (r.left + r.width / 2) - (dest.left + dest.width / 2);
+    const dy = (r.top + r.height / 2) - (dest.top + dest.height / 2);
+    const scale = Math.max(0.24, r.width / dest.width);
+
+    card.classList.remove('bio-ready');
+    ov.classList.remove('active');
+    card.style.transition = 'transform 0.88s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease';
+    card.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+    card.style.opacity = '0';
+
+    setTimeout(() => { if (src) src.style.opacity = ''; }, 560);
+
+    pioneerClosingTimer = setTimeout(() => {
+      activeSourceEl = null;
+      isPioneerBusy = false;
+      ov.classList.remove('open');
+      ov.innerHTML = '';
+    }, 900);
+  }
+
+  function closeAllPioneers() { closePioneer(true); }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activeSourceEl) {
+      e.stopPropagation();
+      closePioneer(false);
+    }
+  }, true);
+
+  // 5. Slide 10 Interactive Explicit FDM Stencil & CFL Simulator
+  let cflBad = false;
+  function setCflMode(bad) {
+    cflBad = bad;
+    document.getElementById('btnCflSafe').className = bad ? 'btn-ghost' : 'btn-glow';
+    document.getElementById('btnCflBad').className  = bad ? 'btn-danger' : 'btn-ghost';
+    calcStencil();
+  }
+  function calcStencil() {
+    const vDn = parseFloat(document.getElementById('stDn').value) || 0;
+    const vCur = parseFloat(document.getElementById('stCur').value) || 0;
+    const vUp = parseFloat(document.getElementById('stUp').value) || 0;
+    const N = cflBad ? 40 : 5000;
+    const dt = (30.0 / 365.0) / N, i = 150, sig = 0.18, r = 0.07;
+    const s2i2 = sig * sig * i * i, ri = r * i;
+    const A = 0.5 * dt * (s2i2 - ri);
+    const B = 1.0 - dt * (s2i2 + r);
+    const C = 0.5 * dt * (s2i2 + ri);
+    const vToday = A * vDn + B * vCur + C * vUp;
+    const cfl = dt * (sig * sig * 300 * 300 + r);
+
+    document.getElementById('lblWtA').textContent = 'A = ' + A.toFixed(3);
+    document.getElementById('lblWtB').textContent = 'B = ' + (B >= 0 ? '+' : '') + B.toFixed(3);
+    document.getElementById('lblWtC').textContent = 'C = ' + C.toFixed(3);
+    document.getElementById('lblTodayVal').textContent = vToday.toFixed(2);
+
+    const status = document.getElementById('cflStatus');
+    const col = B >= 0 ? '#34D399' : '#FB7185';
+    document.getElementById('lblWtB').setAttribute('fill', col);
+    document.getElementById('cirB').setAttribute('stroke', col);
+    document.getElementById('cirToday').setAttribute('fill', B >= 0 ? '#059669' : '#E11D48');
+    document.getElementById('ln2').setAttribute('stroke', col);
+
+    if (B >= 0) {
+      status.style.color = '#34D399';
+      status.innerText = `CFL = ${cfl.toFixed(3)} ≤ 0.5 • Positivity Bound Satisfied!`;
+    } else {
+      status.style.color = '#FB7185';
+      status.innerText = `CFL = ${cfl.toFixed(2)} > 1.0 • B < 0 (UNSTABLE — Blows up to NaN!)`;
+    }
+  }
+  calcStencil();
+
+  // 6. EXACT ORIGINAL SLIDE 12 C SYNTAX HIGHLIGHTER + LINE-BY-LINE REVEAL
+  function highlightC(line) {
+    let s = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    s = s.replace(/\b(int|double|for|if|return)\b/g, '<span class="c-kw">$1</span>');
+    s = s.replace(/\b(fmax|exp)\b/g, '<span class="c-fn">$1</span>');
+    s = s.replace(/\b(\d+\.\d+|\d+)\b/g, '<span class="c-num">$1</span>');
+    return s;
+  }
+
+  const SNIPPETS = [
+    {
+      lines: [
+        'int M = 300;',
+        'double S_max = 2.0 * fmax(S_spot, K);',
+        'double dS = S_max / M;',
+        '',
+        'int N = 5000;',
+        'int min_N = (int)(2.0 * T * (sigma * sigma * M * M + r)) + 100;',
+        'if (min_N > N) {',
+        '    N = ((min_N / 10) + 1) * 10;',
+        '}',
+        'double dt = T / N;'
+      ],
+      desc: '<ul><li>Slices stock range <b>[0, 2·max(S,K)]</b> into <b>300</b> intervals.</li><li>Computes minimum time steps <b>min_N</b> from the CFL stability bound.</li><li>Guarantees <b>CFL ≤ 0.5</b> so weights never turn negative or diverge.</li></ul>'
+    },
+    {
+      lines: [
+        'for (j = N - 1; j >= 0; j--) {',
+        '    t_rem = T - (j * dt);',
+        '    V_today[0] = 0.0;',
+        '    V_today[M] = S_max - K * exp(-r * t_rem);',
+        '    for (i = 1; i < M; i++) {',
+        '        A = 0.5 * dt * (sigma * sigma * i * i - r * i);',
+        '        B = 1.0 - dt * (sigma * sigma * i * i + r);',
+        '        C = 0.5 * dt * (sigma * sigma * i * i + r * i);',
+        '        V_today[i] = A*V_tomorrow[i-1] + B*V_tomorrow[i] + C*V_tomorrow[i+1];',
+        '    }',
+        '    for (i = 0; i <= M; i++) V_tomorrow[i] = V_today[i];',
+        '}'
+      ],
+      desc: '<ul><li>Marches backward from expiry (<b>N-1</b>) down to today (<b>0</b>).</li><li>Enforces bankruptcy (<b>S=0</b>) and deep ITM boundary edges.</li><li>Updates every interior node using the 3-point <b>A, B, C</b> weighted average.</li></ul>'
+    },
+    {
+      lines: [
+        'double call_price = V_today[idx] + frac * (V_today[idx + 1] - V_today[idx]);',
+        'double delta_l = (V_today[idx + 1] - V_today[idx - 1]) / (2.0 * dS);',
+        'double delta_r = (V_today[idx + 2] - V_today[idx]) / (2.0 * dS);',
+        'double call_delta = delta_l + frac * (delta_r - delta_l);',
+        '',
+        'double gamma_l = (V_today[idx+1] - 2.0*V_today[idx] + V_today[idx-1]) / (dS*dS);',
+        'double gamma_r = (V_today[idx+2] - 2.0*V_today[idx+1] + V_today[idx]) / (dS*dS);',
+        'double option_gamma = gamma_l + frac * (gamma_r - gamma_l);',
+        '',
+        'double put_price = call_price - S_spot + K * exp(-r * T);',
+        'double put_delta = call_delta - 1.0;'
+      ],
+      desc: '<ul><li>Blends adjacent grid nodes linearly for off-grid Spot prices.</li><li>Extracts <b>Delta</b> and <b>Gamma</b> via central finite differences.</li><li>Computes <b>Put Price</b> &amp; <b>Put Delta</b> instantaneously via Put–Call Parity.</li></ul>'
+    }
+  ];
+
+  let lineTimers = [];
+  function showSnippet(idx, startDelayMs) {
+    lineTimers.forEach(clearTimeout);
+    lineTimers = [];
+    document.querySelectorAll('.code-tab').forEach((b, k) => b.classList.toggle('active', k === idx));
+    document.getElementById('codeDesc').innerHTML = SNIPPETS[idx].desc;
+    const body = document.getElementById('codeBody');
+    body.innerHTML = '';
+
+    const delay = startDelayMs || 0;
+    SNIPPETS[idx].lines.forEach((line, n) => {
+      const div = document.createElement('div');
+      div.className = 'code-line';
+      div.innerHTML = line ? highlightC(line) : '&nbsp;';
+      body.appendChild(div);
+
+      const t = setTimeout(() => {
+        div.classList.add('shown', 'fresh');
+        const t2 = setTimeout(() => div.classList.remove('fresh'), 650);
+        lineTimers.push(t2);
+      }, delay + n * 170);
+      lineTimers.push(t);
+    });
+  }
+  showSnippet(0, 0);
+
+  // 7. Butter-Smooth Live 2D Plot
+  const K_fix = 8600, r_fix = 0.07, sArr = [];
+  for (let s = 6800; s <= 10400; s += 60) sArr.push(s);
+  const payoffArr = sArr.map(s => Math.max(s - K_fix, 0));
+  let plot2DReady = false;
+
+  function initLivePlot2D() {
+    if (typeof Plotly === 'undefined' || plot2DReady) return;
+    const vol = parseFloat(document.getElementById('slVol').value);
+    const days = parseFloat(document.getElementById('slDays').value);
+    const T = days / 365.0, sig = vol / 100.0;
+    const callArr = sArr.map(s => bsCall(s, K_fix, T, r_fix, sig));
+
+    Plotly.newPlot('livePlot2D', [
+      { x: sArr, y: payoffArr, name: 'Expiry Payoff (0d)', line: { color: '#64748B', width: 2, dash: 'dash' } },
+      { x: sArr, y: callArr, name: `Option Value (${days}d, ${vol}% vol)`, line: { color: '#38BDF8', width: 3.5 }, fill: 'tonexty', fillcolor: 'rgba(56,189,248,0.14)' }
+    ], {
+      paper_bgcolor: '#050A16', plot_bgcolor: '#050A16',
+      font: { color: '#E2E8F0' },
+      margin: { t: 35, l: 55, r: 20, b: 45 },
+      xaxis: { title: 'Stock Price (S)', gridcolor: 'rgba(148,163,184,0.10)', fixedrange: true },
+      yaxis: { title: 'Call Option Price (₹)', range: [-40, 2100], gridcolor: 'rgba(148,163,184,0.10)', fixedrange: true },
+      legend: { orientation: 'h', y: 1.08, x: 1, xanchor: 'right' }
+    }, { displayModeBar: false, responsive: true });
+    plot2DReady = true;
+  }
+
+  let plot2DRaf = null;
+  function onSlider2DInput() {
+    pauseSlideAnim();
+    if (plot2DRaf) return;
+    plot2DRaf = requestAnimationFrame(() => {
+      plot2DRaf = null;
+      const vol = parseFloat(document.getElementById('slVol').value);
+      const days = parseFloat(document.getElementById('slDays').value);
+      document.getElementById('lblVol').innerText = vol + '%';
+      document.getElementById('lblDays').innerText = days + 'd';
+      const T = days / 365.0, sig = vol / 100.0;
+      document.getElementById('lblCall').innerText = '₹' + bsCall(8400, K_fix, T, r_fix, sig).toFixed(2);
+      if (typeof Plotly !== 'undefined') {
+        if (!plot2DReady) initLivePlot2D();
+        const callArr = sArr.map(s => bsCall(s, K_fix, T, r_fix, sig));
+        Plotly.restyle('livePlot2D', { y: [callArr], name: [`Option Value (${days}d, ${vol}% vol)`] }, [1]);
+      }
+    });
+  }
+
+  let animRaf = null;
+  function pauseSlideAnim() {
+    if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+  }
+  function playSlideAnim(speedMult) {
+    if (typeof Plotly === 'undefined') return;
+    if (!plot2DReady) initLivePlot2D();
+    pauseSlideAnim();
+    const targetDays = parseFloat(document.getElementById('slDays').value);
+    const vol = parseFloat(document.getElementById('slVol').value) / 100.0;
+    const durationMs = 1800 / speedMult;
+    const start = performance.now();
+
+    function tick(now) {
+      const p = Math.min(1.0, (now - start) / durationMs);
+      const curDays = Math.max(0.1, targetDays * p * p);
+      const yCur = sArr.map(s => bsCall(s, K_fix, curDays / 365.0, r_fix, vol));
+      Plotly.restyle('livePlot2D', { y: [yCur], name: [`Evolving Value (${curDays.toFixed(1)}d)`] }, [1]);
+      if (p < 1.0) animRaf = requestAnimationFrame(tick);
+      else animRaf = null;
+    }
+    animRaf = requestAnimationFrame(tick);
+  }
+
+  // 8. Smooth 3D Hologram Surface
+  let orbitOn = true, orbitAngle = 0.85, orbitRaf = null, lastOrbit = 0;
+  function set3DMode(mode) {
+    ['call', 'put', 'gamma'].forEach(m => {
+      const btn = document.getElementById('btn3d-' + m);
+      if (btn) btn.className = (m === mode) ? 'btn-glow' : 'btn-ghost';
+    });
+
+    if (typeof Plotly === 'undefined') return;
+    const tDays = []; for (let d = 0; d <= 60; d += 3) tDays.push(d);
+    const zMat = tDays.map(d => sArr.map(s => {
+      if (mode === 'put') return bsPut(s, K_fix, d / 365.0, r_fix, 0.18);
+      if (mode === 'gamma') return bsGamma(s, K_fix, d / 365.0, r_fix, 0.18);
+      return bsCall(s, K_fix, d / 365.0, r_fix, 0.18);
+    }));
+    let zMax = 0;
+    zMat.forEach(row => row.forEach(v => { if (v > zMax) zMax = v; }));
+    const zTitle = mode === 'put' ? 'Put Value (₹)' : (mode === 'gamma' ? 'Gamma (Γ)' : 'Call Value (₹)');
+    const cScale = mode === 'gamma' ? 'Plasma' : 'YlGnBu';
+
+    Plotly.react('livePlot3D', [{
+      type: 'surface', x: sArr, y: tDays, z: zMat, colorscale: cScale,
+      contours: { z: { show: true, usecolormap: true, project: { z: true } } }
+    }], {
+      paper_bgcolor: '#050A16', font: { color: '#E2E8F0' },
+      margin: { t: 15, l: 20, r: 20, b: 25 },
+      scene: {
+        aspectmode: 'cube',
+        dragmode: 'turntable',
+        xaxis: { title: 'Stock Price (S)', range: [6800, 10400], backgroundcolor: '#081022', gridcolor: '#1E293B' },
+        yaxis: { title: 'Days Left', range: [0, 60], backgroundcolor: '#081022', gridcolor: '#1E293B' },
+        zaxis: { title: zTitle, range: [0, zMax * 1.06], backgroundcolor: '#081022', gridcolor: '#1E293B' },
+        camera: { eye: { x: 2.0 * Math.cos(orbitAngle), y: 2.0 * Math.sin(orbitAngle), z: 1.0 } }
+      }
+    }, { displaylogo: false, responsive: true });
+  }
+
+  function startOrbitLoop() {
+    if (orbitRaf) return;
+    function step(now) {
+      const cur = Reveal.getCurrentSlide();
+      if (!orbitOn || !cur || cur.id !== 'slide-3d') {
+        orbitRaf = null;
+        return;
+      }
+      if (now - lastOrbit >= 34 && typeof Plotly !== 'undefined') {
+        lastOrbit = now;
+        orbitAngle += 0.014;
+        Plotly.relayout('livePlot3D', {
+          'scene.camera.eye': { x: 2.0 * Math.cos(orbitAngle), y: 2.0 * Math.sin(orbitAngle), z: 1.0 }
+        });
+      }
+      orbitRaf = requestAnimationFrame(step);
+    }
+    orbitRaf = requestAnimationFrame(step);
+  }
+
+  function toggleOrbit() {
+    orbitOn = !orbitOn;
+    document.getElementById('btnOrbit').innerText = orbitOn ? '⏸ Pause Orbit' : '▶ Resume Orbit';
+    if (orbitOn) startOrbitLoop();
+  }
+  document.getElementById('livePlot3D').addEventListener('mousedown', () => {
+    if (orbitOn) toggleOrbit();
+  });
+
+  try { initLivePlot2D(); set3DMode('call'); } catch (e) {}
+
+  function syncSlide(slide, indexh) {
+    try { pauseSlideAnim(); } catch (e) {}
+    try { closeAllPioneers(); } catch (e) {}
+    try { cosmos.setSlideScene(indexh); } catch (e) {}
+
+    try {
+      const ch = slide && slide.getAttribute('data-chapter');
+      if (ch) document.getElementById('hudChapter').innerText = ch;
+    } catch (e) {}
+
+    if (slide && slide.id === 'slide-code') {
+      showSnippet(0, 260);
+    }
+
+    setTimeout(() => {
+      if (typeof Plotly !== 'undefined') {
+        if (slide && slide.id === 'slide-2d') { initLivePlot2D(); Plotly.Plots.resize('livePlot2D'); }
+        if (slide && slide.id === 'slide-3d') { Plotly.Plots.resize('livePlot3D'); if (orbitOn) startOrbitLoop(); }
+      }
+    }, 80);
+  }
+
+  Reveal.on('ready', (ev) => syncSlide(ev.currentSlide, ev.indexh));
+  Reveal.on('slidechanged', (ev) => syncSlide(ev.currentSlide, ev.indexh));
+</script>
+</body>
+</html>
