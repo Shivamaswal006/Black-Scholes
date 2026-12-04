@@ -4,7 +4,7 @@
 
 Built for my **Programming in C** course project—combining a pure **C99 Explicit Finite Difference numerical engine** with an interactive **Python + Streamlit + Plotly** visual studio (developed with AI assistance for the frontend and documentation).
 
-[![Live App](https://img.shields.io/badge/Live_Demo-Launch_Studio-059669?style=for-the-badge&logo=streamlit&logoColor=white)](https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/)
+[![Live App](https://img.shields.io/badge/Live_Demo-Launch_Studio-059669?style=for-the-badge&logo=streamlit&logoColor=white)](https://black-scholes-six.vercel.app/)
 [![Language](https://img.shields.io/badge/Engine-C99-00599C?style=for-the-badge&logo=c&logoColor=white)](#)
 [![Frontend](https://img.shields.io/badge/Visuals-Python_%7C_Plotly-2563EB?style=for-the-badge&logo=python&logoColor=white)](#)
 [![Accuracy](https://img.shields.io/badge/Accuracy-99.96%25-0D9488?style=for-the-badge)](#)
@@ -65,7 +65,8 @@ Tested against the exact analytical Black–Scholes formula and the **Zerodha Bl
 
 ### 🌐 Live Web App
 Launch directly in your browser without installing anything:  
-👉 **[https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/](https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/)**
+Vercel 👉 **[https://black-scholes-six.vercel.app/](https://black-scholes-six.vercel.app/)**
+Streamlit 👉 **[https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/](https://black-scholes-kffhsssc6ufsbriacw22gt.streamlit.app/)**
 
 ---
 
