@@ -1,4 +1,6 @@
-import os, subprocess, tempfile
+import os
+import subprocess
+import tempfile
 import pandas as pd
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +20,10 @@ class Params(BaseModel):
     days: float = 30
     vol: float = 18
     rate: float = 7
+
+@app.get("/")
+def health():
+    return {"status": "Black-Scholes C99 API is live"}
 
 @app.post("/solve")
 def solve(p: Params):
